@@ -19,6 +19,7 @@
 | `animatemojis-community` | 社区 `ae-*`（sitemap hashed CDN） |
 | `meme-api` | [萌芽 meme-api](https://github.com/shumengya/meme-api)（≈2648；`meme.smyhub.com`；**CC BY-NC-SA 4.0**，本源免费） |
 | `particlefx` | [ParticleFX](https://particlefx.studio) 粒子特效动图（一效果一条，颜色在 `meta.variants`；**4 积分**） |
+| `chinesebqb` | [ChineseBQB](https://github.com/zhaoolee/ChineseBQB) 中文表情包博物馆（115 主题 / ≈5887；开放 catalog CDN；原素材许可不统一） |
 
 ### 与官方 [Noto Emoji Files](https://googlefonts.github.io/noto-emoji-files/) 的关系
 
@@ -83,6 +84,11 @@ npm run library:upload -- --mode meme --concurrency 8
 npm run library:upload:particlefx -- --limit 2
 npm run library:upload:particlefx -- --resume
 npm run library:upload:particlefx -- --only-slug drifting-embers-overlay
+
+# ChineseBQB（开放 catalog，先试跑再全量；可 --category 罗翔 / --fresh 刷新索引）
+npm run library:upload:chinesebqb -- --dry --limit 5
+npm run library:upload:chinesebqb -- --limit 30 --concurrency 8
+npm run library:upload:chinesebqb -- --concurrency 8
 
 # 上传后若素材库看不到：强制 enabled + 刷新计数/预览
 node scripts/library-import/repair-particlefx-source.mjs

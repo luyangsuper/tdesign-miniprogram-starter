@@ -105,6 +105,12 @@ export const LIB_SOURCE_PRESENTATION = {
     desc: '带描述的聊天表情，点开即可浏览下载',
     thumbs: ['💬', '😄', '🔥', '✨'],
   },
+  chinesebqb: {
+    title: '中文表情包博物馆',
+    badge: '合集',
+    desc: '按主题分类的中文表情包大合集，点开即可浏览下载',
+    thumbs: ['😂', '🐱', '🎭', '✨'],
+  },
   particlefx: {
     title: '粒子特效素材',
     badge: '特效',

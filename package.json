@@ -16,6 +16,7 @@
     "library:import": "node scripts/library-import/import.mjs",
     "library:upload": "node scripts/library-import/upload-remote.mjs",
     "library:upload:packs": "node scripts/library-import/upload-open-packs.mjs",
+    "library:upload:chinesebqb": "node scripts/library-import/upload-chinesebqb.mjs",
     "library:upload:particlefx": "node scripts/library-import/upload-particlefx.mjs",
     "avatar-frames:upload": "node scripts/avatar-frames/import-upload.mjs",
     "avatar-frames:classify": "node scripts/avatar-frames/classify-access.mjs",

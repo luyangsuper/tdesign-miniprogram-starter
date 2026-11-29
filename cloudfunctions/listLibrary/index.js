@@ -75,6 +75,15 @@ const SOURCE_SEEDS = [
     costs: { anim: 0, static: 0 },
   },
   {
+    id: 'chinesebqb',
+    title: '中文表情包博物馆',
+    subtitle: '合集',
+    desc: '115 主题 · 约 5800 张 · 来自 ChineseBQB 开源整理',
+    formatsDefault: ['gif', 'png', 'jpg', 'webp'],
+    sort: 55,
+    costs: { anim: 0, static: 0 },
+  },
+  {
     id: 'particlefx',
     title: '粒子特效素材',
     subtitle: '动图',
@@ -473,25 +482,53 @@ async function randomPreviews(event = {}) {
 
 async function listGroups(event) {
   const sourceId = String(event.sourceId || SOURCE_ANIMATE).trim() || SOURCE_ANIMATE;
+  // ChineseBQB 等源分类可达 100+；缺复合索引时 orderBy 会失败，需降级查询
+  const GROUP_LIMIT = 200;
   let res;
   try {
     res = await db
       .collection('lib_groups')
       .where({ sourceId, status: 'published' })
       .orderBy('sort', 'asc')
-      .limit(100)
+      .limit(GROUP_LIMIT)
       .get();
   } catch (e) {
-    res = { data: [] };
+    try {
+      res = await db
+        .collection('lib_groups')
+        .where({ sourceId, status: 'published' })
+        .limit(GROUP_LIMIT)
+        .get();
+      const rows = (res.data || []).slice();
+      rows.sort((a, b) => (Number(a.sort) || 0) - (Number(b.sort) || 0));
+      res = { data: rows };
+    } catch (e2) {
+      res = { data: [] };
+    }
   }
   if (!(res.data && res.data.length)) {
     await ensureLibSources({ force: true });
-    res = await db
-      .collection('lib_groups')
-      .where({ sourceId, status: 'published' })
-      .orderBy('sort', 'asc')
-      .limit(100)
-      .get();
+    try {
+      res = await db
+        .collection('lib_groups')
+        .where({ sourceId, status: 'published' })
+        .orderBy('sort', 'asc')
+        .limit(GROUP_LIMIT)
+        .get();
+    } catch (e) {
+      try {
+        res = await db
+          .collection('lib_groups')
+          .where({ sourceId, status: 'published' })
+          .limit(GROUP_LIMIT)
+          .get();
+        const rows = (res.data || []).slice();
+        rows.sort((a, b) => (Number(a.sort) || 0) - (Number(b.sort) || 0));
+        res = { data: rows };
+      } catch (e2) {
+        res = { data: [] };
+      }
+    }
   }
   return (res.data || []).map((g) => ({
     id: g._id,

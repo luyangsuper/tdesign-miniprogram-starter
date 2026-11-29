@@ -57,6 +57,7 @@ const SOURCE_TITLE_HINT = {
   'animatemojis-community': '趣味反应表情',
   'meme-api': '萌芽表情包',
   'sticker-ext': '精选聊天表情',
+  chinesebqb: '中文表情包博物馆',
   particlefx: '粒子特效素材',
 };
 
