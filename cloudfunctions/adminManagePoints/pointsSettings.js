@@ -2,31 +2,34 @@ const DEFAULTS = {
   welcomeGiftPoints: 18,
   checkinPoints: 1,
   oaBonusPoints: 1,
-  /** 主动看广告（�?30s）奖励；0 关闭 */
+  /** ????????30s????0 ?? */
   adRewardPoints: 1,
-  /** 主动看广告每日上限；0 关闭 */
+  /** ??????????0 ?? */
   adRewardDailyMax: 5,
-  /** 救�?签到再领奖励（广告约 30s，与主动领同单元）；0 关闭 */
+  /** ????????????? 30s??????????0 ?? */
   saveAdRewardPoints: 1,
-  /** 救急广告每日上限；0 关闭（签到再领另计每�?1 次） */
+  /** ?????????0 ????????????1 ?? */
   saveAdRewardDailyMax: 8,
-  /** 首页信息流每隔多少个合集插一条原生广告；0=关闭；建�?6�? */
+  /** ????????????????????0=??????6?? */
   homeFeedAdEvery: 6,
-  /** 素材库网格每隔多少个表情插一条广告；0=关闭；建�?8�?6 */
+  /** ??????????????????0=??????8??6 */
   libraryGridAdEvery: 12,
-  /** 保存单价（与客户�?config.downloadCosts 默认对齐�?*/
+  /** ??????????config.downloadCosts ??????*/
   costStatic: 1,
   costAnim: 2,
   costWallpaper: 4,
   costAvatar: 4,
   costVideo: 8,
-  /** 趣味工坊 · 拼豆：导出解�?/ 高级功能积分消�?*/
+  /** ???? ? ????????/ ?????????*/
   costBeadExport: 4,
   costBeadAdvanced: 1,
-  /** 趣味工坊 · 图片工具箱：导出解锁积分消�?*/
+  /** ???? ? ???????????????*/
   costImageExport: 2,
-  /** 「我的」像素头像创作：导出并设为头�?*/
+  /** ???????????????????*/
   costAvatarCreate: 2,
+  /** ?????????? lib_sources.costs ????? */
+  costLibraryAnim: 4,
+  costLibraryStatic: 2,
 };
 
 function clampPoints(n, fallback) {
@@ -54,7 +57,7 @@ function clampLibraryGridAdEvery(n, fallback) {
   return Math.max(4, Math.min(40, Math.floor(v)));
 }
 
-/** 保存单价：至�?1，避免误设成免费 */
+/** ????????1???????? */
 function clampDownloadCost(n, fallback) {
   const v = Number(n);
   if (Number.isNaN(v)) return fallback;
@@ -108,6 +111,14 @@ function normalizeSettings(raw = {}) {
       raw.costAvatarCreate,
       DEFAULTS.costAvatarCreate,
     ),
+    costLibraryAnim: clampDownloadCost(
+      raw.costLibraryAnim,
+      DEFAULTS.costLibraryAnim,
+    ),
+    costLibraryStatic: clampDownloadCost(
+      raw.costLibraryStatic,
+      DEFAULTS.costLibraryStatic,
+    ),
   };
 }
 
@@ -119,6 +130,8 @@ function downloadCostsFromSettings(settings = {}) {
     wallpaper: s.costWallpaper,
     avatar: s.costAvatar,
     video: s.costVideo,
+    libraryAnim: s.costLibraryAnim,
+    libraryStatic: s.costLibraryStatic,
   };
 }
 
@@ -135,7 +148,7 @@ async function ensureAppConfigCollection(db) {
   try {
     await db.createCollection('app_config');
   } catch (e) {
-    /* 已存在则忽略 */
+    /* ?????? */
   }
 }
 
@@ -215,6 +228,14 @@ async function savePointsSettings(db, patch, meta = {}) {
       patch.costAvatarCreate !== undefined && patch.costAvatarCreate !== null
         ? patch.costAvatarCreate
         : prev.costAvatarCreate,
+    costLibraryAnim:
+      patch.costLibraryAnim !== undefined && patch.costLibraryAnim !== null
+        ? patch.costLibraryAnim
+        : prev.costLibraryAnim,
+    costLibraryStatic:
+      patch.costLibraryStatic !== undefined && patch.costLibraryStatic !== null
+        ? patch.costLibraryStatic
+        : prev.costLibraryStatic,
   });
   await ensureAppConfigCollection(db);
   try {

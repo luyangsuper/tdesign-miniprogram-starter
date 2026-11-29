@@ -6,6 +6,7 @@
     "t-button": "tdesign-miniprogram/button/button",
     "t-loading": "tdesign-miniprogram/loading/loading",
     "t-switch": "tdesign-miniprogram/switch/switch",
+    "kubai-icon": "/components/kubai-icon/index",
     "lottery-host": "/components/lottery-host/index"
   }
 }

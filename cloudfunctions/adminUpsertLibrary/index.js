@@ -48,6 +48,28 @@ function cleanFiles(raw) {
   return out;
 }
 
+/** 素材库按源单价：允许 0=免费；返回 null 表示清除覆盖（跟随全局默认） */
+function normalizeSourceCosts(raw) {
+  if (raw === null || raw === 'default' || raw === 'remove') return null;
+  if (raw === undefined) return undefined;
+  if (typeof raw !== 'object') return undefined;
+  const anim = Number(raw.anim);
+  const stil = Number(raw.static);
+  if (!Number.isFinite(anim) || !Number.isFinite(stil)) return undefined;
+  return {
+    anim: Math.max(0, Math.min(999, Math.floor(anim))),
+    static: Math.max(0, Math.min(999, Math.floor(stil))),
+  };
+}
+
+function presentSourceCosts(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  const anim = Number(raw.anim);
+  const stil = Number(raw.static);
+  if (!Number.isFinite(anim) || !Number.isFinite(stil)) return null;
+  return { anim: Math.floor(anim), static: Math.floor(stil) };
+}
+
 async function upsertSource(payload = {}) {
   const id = String(payload.id || payload.sourceId || '').trim();
   if (!id) throw new Error('缺少 sourceId');
@@ -71,11 +93,19 @@ async function upsertSource(payload = {}) {
   };
   if (payload.itemCount != null) patch.itemCount = Math.max(0, Number(payload.itemCount) || 0);
   if (payload.groupCount != null) patch.groupCount = Math.max(0, Number(payload.groupCount) || 0);
+  let clearCosts = false;
+  if (Object.prototype.hasOwnProperty.call(payload, 'costs')) {
+    const costs = normalizeSourceCosts(payload.costs);
+    if (costs === null) clearCosts = true;
+    else if (costs) patch.costs = costs;
+  }
 
   const ref = db.collection('lib_sources').doc(id);
   try {
     await ref.get();
-    await ref.update({ data: patch });
+    const updateData = { ...patch };
+    if (clearCosts) updateData.costs = _.remove();
+    await ref.update({ data: updateData });
   } catch (e) {
     await ref.set({
       data: {
@@ -88,6 +118,81 @@ async function upsertSource(payload = {}) {
     });
   }
   return { id };
+}
+
+async function listSourcesAdmin() {
+  let res;
+  try {
+    res = await db.collection('lib_sources').orderBy('sort', 'asc').limit(50).get();
+  } catch (e) {
+    try {
+      res = await db.collection('lib_sources').limit(50).get();
+    } catch (e2) {
+      res = { data: [] };
+    }
+  }
+  const list = (res.data || [])
+    .map((s) => {
+      const costs = presentSourceCosts(s.costs);
+      const isFree =
+        !!costs &&
+        Number.isFinite(costs.anim) &&
+        Number.isFinite(costs.static) &&
+        costs.anim <= 0 &&
+        costs.static <= 0;
+      return {
+        id: s.id || s._id,
+        title: s.title || '',
+        subtitle: s.subtitle || '',
+        itemCount: Number(s.itemCount) || 0,
+        enabled: s.enabled !== false,
+        status: s.status === 'draft' ? 'draft' : 'published',
+        sort: Number(s.sort) || 0,
+        costs,
+        pricingMode: !costs ? 'default' : isFree ? 'free' : 'custom',
+      };
+    })
+    .sort((a, b) => (a.sort || 0) - (b.sort || 0) || String(a.id).localeCompare(String(b.id)));
+  return list;
+}
+
+async function setSourceCosts(sourceId, mode, costsRaw) {
+  const id = String(sourceId || '').trim();
+  if (!id) throw new Error('缺少 sourceId');
+  const m = String(mode || '').trim().toLowerCase();
+  let costsPatch;
+  if (m === 'default' || m === 'follow') {
+    costsPatch = _.remove();
+  } else if (m === 'free') {
+    costsPatch = { anim: 0, static: 0 };
+  } else if (m === 'custom') {
+    const costs = normalizeSourceCosts(costsRaw || {});
+    if (!costs) throw new Error('请填写有效的静/动积分（可用 0）');
+    costsPatch = costs;
+  } else {
+    throw new Error('定价模式无效');
+  }
+
+  const ref = db.collection('lib_sources').doc(id);
+  const snap = await ref.get();
+  if (!snap || !snap.data) throw new Error('素材库不存在');
+  await ref.update({
+    data: {
+      costs: costsPatch,
+      updatedAt: db.serverDate(),
+    },
+  });
+  const nextCosts =
+    m === 'default' || m === 'follow'
+      ? null
+      : m === 'free'
+        ? { anim: 0, static: 0 }
+        : normalizeSourceCosts(costsRaw || {});
+  return {
+    id,
+    costs: nextCosts,
+    pricingMode: m === 'follow' ? 'default' : m,
+  };
 }
 
 async function upsertGroups(sourceId, groups = []) {
@@ -1570,6 +1675,18 @@ exports.main = async (event = {}) => {
     if (action === 'upsertSource') {
       const data = await upsertSource(event.source || event);
       return { ok: true, data };
+    }
+    if (action === 'listSources') {
+      const list = await listSourcesAdmin();
+      return { ok: true, data: { list } };
+    }
+    if (action === 'setSourceCosts') {
+      const data = await setSourceCosts(
+        event.sourceId || (event.source && event.source.id),
+        event.mode || event.pricingMode,
+        event.costs,
+      );
+      return { ok: true, message: '素材库定价已保存', data };
     }
     if (action === 'upsertGroups') {
       if (!sourceId) return { ok: false, code: 'BAD_PARAM', message: '缺少 sourceId' };

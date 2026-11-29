@@ -77,6 +77,11 @@ Page({
     costWallpaper: String(downloadCost('wallpaper')),
     costAvatar: String(downloadCost('avatar')),
     costVideo: String(downloadCost('video')),
+    costLibraryStatic: String(downloadCost('libraryStatic')),
+    costLibraryAnim: String(downloadCost('libraryAnim')),
+    librarySources: [],
+    librarySourcesLoading: false,
+    librarySourceSavingId: '',
     costBeadExport: String(getBeadExportCost()),
     costBeadAdvanced: String(getBeadAdvancedCost()),
     costImageExport: String(getImageExportCost()),
@@ -106,7 +111,90 @@ Page({
     if (!guardAdminPage()) return;
     applyThemeToPage(this);
     this.loadSettings();
+    this.loadLibrarySources();
     this.loadSchemaInfo();
+  },
+
+  librarySourceDirty(row = {}) {
+    const mode = row.pricingMode || 'default';
+    const savedMode = row.savedMode || 'default';
+    if (mode !== savedMode) return true;
+    if (mode !== 'custom') return false;
+    return (
+      String(row.costStatic ?? '') !== String(row.savedCostStatic ?? '') ||
+      String(row.costAnim ?? '') !== String(row.savedCostAnim ?? '')
+    );
+  },
+
+  mapLibrarySource(row = {}, { syncSaved = true } = {}) {
+    const costs = row.costs && typeof row.costs === 'object' ? row.costs : null;
+    const mode =
+      row.pricingMode === 'free' || row.pricingMode === 'custom'
+        ? row.pricingMode
+        : !costs
+          ? 'default'
+          : Number(costs.anim) <= 0 && Number(costs.static) <= 0
+            ? 'free'
+            : 'custom';
+    const id = String(row.id || '').trim();
+    const metaBits = [
+      id,
+      `${Number(row.itemCount) || 0} 条`,
+      row.status === 'draft' ? '草稿' : '',
+      row.enabled === false ? '已停用' : '',
+    ].filter(Boolean);
+    const costStatic = String(
+      costs && Number.isFinite(Number(costs.static))
+        ? Math.max(0, Math.floor(Number(costs.static)))
+        : row.costStatic != null && row.costStatic !== ''
+          ? row.costStatic
+          : downloadCost('libraryStatic'),
+    );
+    const costAnim = String(
+      costs && Number.isFinite(Number(costs.anim))
+        ? Math.max(0, Math.floor(Number(costs.anim)))
+        : row.costAnim != null && row.costAnim !== ''
+          ? row.costAnim
+          : downloadCost('libraryAnim'),
+    );
+    const next = {
+      id,
+      title: String(row.title || '').trim() || id,
+      subtitle: String(row.subtitle || '').trim(),
+      itemCount: Number(row.itemCount) || 0,
+      enabled: row.enabled !== false,
+      status: row.status === 'draft' ? 'draft' : 'published',
+      pricingMode: mode,
+      metaText: metaBits.join(' · '),
+      costStatic,
+      costAnim,
+      savedMode: syncSaved ? mode : row.savedMode || 'default',
+      savedCostStatic: syncSaved ? costStatic : String(row.savedCostStatic ?? costStatic),
+      savedCostAnim: syncSaved ? costAnim : String(row.savedCostAnim ?? costAnim),
+    };
+    next.dirty = this.librarySourceDirty(next);
+    return next;
+  },
+
+  async loadLibrarySources() {
+    this.setData({ librarySourcesLoading: true });
+    try {
+      const res = await callFunction('adminUpsertLibrary', {
+        action: 'listSources',
+      });
+      const list = ((res && res.data && res.data.list) || []).map((row) =>
+        this.mapLibrarySource(row),
+      );
+      this.setData({ librarySources: list });
+    } catch (e) {
+      this.setData({ librarySources: [] });
+      wx.showToast({
+        title: (e && e.message) || '素材库列表加载失败',
+        icon: 'none',
+      });
+    } finally {
+      this.setData({ librarySourcesLoading: false });
+    }
   },
 
   async loadSettings() {
@@ -174,6 +262,16 @@ Page({
         ),
         costVideo: String(
           data.costVideo != null ? data.costVideo : downloadCost('video'),
+        ),
+        costLibraryStatic: String(
+          data.costLibraryStatic != null
+            ? data.costLibraryStatic
+            : downloadCost('libraryStatic'),
+        ),
+        costLibraryAnim: String(
+          data.costLibraryAnim != null
+            ? data.costLibraryAnim
+            : downloadCost('libraryAnim'),
         ),
         costBeadExport: String(
           data.costBeadExport != null ? data.costBeadExport : BEAD_EXPORT_COST,
@@ -334,6 +432,112 @@ Page({
 
   onCostVideoChange(e) {
     this.setData({ costVideo: (e.detail && e.detail.value) || '' });
+  },
+
+  onCostLibraryStaticChange(e) {
+    this.setData({ costLibraryStatic: (e.detail && e.detail.value) || '' });
+  },
+
+  onCostLibraryAnimChange(e) {
+    this.setData({ costLibraryAnim: (e.detail && e.detail.value) || '' });
+  },
+
+  onLibrarySourceModeChange(e) {
+    const id = String((e.currentTarget && e.currentTarget.dataset.id) || '').trim();
+    const mode = String(
+      (e.currentTarget && e.currentTarget.dataset.mode) || '',
+    ).trim();
+    if (!id || !mode) return;
+    const list = (this.data.librarySources || []).map((row) => {
+      if (row.id !== id) return row;
+      const next = {
+        ...row,
+        pricingMode: mode,
+      };
+      next.dirty = this.librarySourceDirty(next);
+      return next;
+    });
+    this.setData({ librarySources: list });
+  },
+
+  onLibrarySourceCostChange(e) {
+    const id = String((e.currentTarget && e.currentTarget.dataset.id) || '').trim();
+    const field = String(
+      (e.currentTarget && e.currentTarget.dataset.field) || '',
+    ).trim();
+    if (!id || (field !== 'costStatic' && field !== 'costAnim')) return;
+    const value = (e.detail && e.detail.value) || '';
+    const list = (this.data.librarySources || []).map((row) => {
+      if (row.id !== id) return row;
+      const next = { ...row, [field]: value };
+      next.dirty = this.librarySourceDirty(next);
+      return next;
+    });
+    this.setData({ librarySources: list });
+  },
+
+  async onSaveLibrarySource(e) {
+    const id = String((e.currentTarget && e.currentTarget.dataset.id) || '').trim();
+    if (!id || this.data.librarySourceSavingId) return;
+    const row = (this.data.librarySources || []).find((item) => item.id === id);
+    if (!row) return;
+    const mode = row.pricingMode || 'default';
+    let costs;
+    if (mode === 'custom') {
+      const costStatic = Number(row.costStatic);
+      const costAnim = Number(row.costAnim);
+      if (
+        Number.isNaN(costStatic) ||
+        Number.isNaN(costAnim) ||
+        costStatic < 0 ||
+        costAnim < 0 ||
+        costStatic > 999 ||
+        costAnim > 999
+      ) {
+        wx.showToast({ title: '请填写 0～999 的静/动积分', icon: 'none' });
+        return;
+      }
+      costs = {
+        static: Math.floor(costStatic),
+        anim: Math.floor(costAnim),
+      };
+    }
+    this.setData({ librarySourceSavingId: id });
+    try {
+      const res = await callFunction('adminUpsertLibrary', {
+        action: 'setSourceCosts',
+        sourceId: id,
+        mode,
+        costs,
+      });
+      const data = (res && res.data) || {};
+      const next = this.mapLibrarySource(
+        {
+          ...row,
+          costs: Object.prototype.hasOwnProperty.call(data, 'costs')
+            ? data.costs
+            : mode === 'default'
+              ? null
+              : mode === 'free'
+                ? { anim: 0, static: 0 }
+                : costs,
+          pricingMode: data.pricingMode || mode,
+        },
+        { syncSaved: true },
+      );
+      const list = (this.data.librarySources || []).map((item) =>
+        item.id === id ? next : item,
+      );
+      this.setData({ librarySources: list });
+      wx.showToast({ title: (res && res.message) || '已保存', icon: 'success' });
+    } catch (err) {
+      wx.showToast({
+        title: (err && err.message) || '保存失败',
+        icon: 'none',
+      });
+    } finally {
+      this.setData({ librarySourceSavingId: '' });
+    }
   },
 
   onCostBeadExportChange(e) {
@@ -531,6 +735,8 @@ Page({
     const costWallpaper = Number(this.data.costWallpaper);
     const costAvatar = Number(this.data.costAvatar);
     const costVideo = Number(this.data.costVideo);
+    const costLibraryStatic = Number(this.data.costLibraryStatic);
+    const costLibraryAnim = Number(this.data.costLibraryAnim);
     const costBeadExport = Number(this.data.costBeadExport);
     const costBeadAdvanced = Number(this.data.costBeadAdvanced);
     const costImageExport = Number(this.data.costImageExport);
@@ -573,6 +779,8 @@ Page({
       !costOk(costWallpaper) ||
       !costOk(costAvatar) ||
       !costOk(costVideo) ||
+      !costOk(costLibraryStatic) ||
+      !costOk(costLibraryAnim) ||
       !costOk(costBeadExport) ||
       !costOk(costBeadAdvanced) ||
       !costOk(costImageExport) ||
@@ -625,6 +833,8 @@ Page({
           costWallpaper,
           costAvatar,
           costVideo,
+          costLibraryStatic,
+          costLibraryAnim,
           costBeadExport,
           costBeadAdvanced,
           costImageExport,
@@ -675,6 +885,8 @@ Page({
         costWallpaper: String(data.costWallpaper ?? costWallpaper),
         costAvatar: String(data.costAvatar ?? costAvatar),
         costVideo: String(data.costVideo ?? costVideo),
+        costLibraryStatic: String(data.costLibraryStatic ?? costLibraryStatic),
+        costLibraryAnim: String(data.costLibraryAnim ?? costLibraryAnim),
         costBeadExport: String(data.costBeadExport ?? costBeadExport),
         costBeadAdvanced: String(data.costBeadAdvanced ?? costBeadAdvanced),
         costImageExport: String(data.costImageExport ?? costImageExport),

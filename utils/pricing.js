@@ -70,7 +70,9 @@ export function applyDownloadCostsFromSettings(settings = {}) {
     settings.costAnim != null ||
     settings.costWallpaper != null ||
     settings.costAvatar != null ||
-    settings.costVideo != null
+    settings.costVideo != null ||
+    settings.costLibraryAnim != null ||
+    settings.costLibraryStatic != null
   ) {
     return setDownloadCosts({
       static: settings.costStatic,
@@ -147,6 +149,43 @@ function dealOriginYuan(yuan) {
   const y = Number(yuan) || 0;
   if (y <= 0) return 0;
   return Math.max(Math.ceil(y * 1.6), Math.ceil(y) + 2);
+}
+
+/** 会员权益明细（购买页展示；只写产品里真实有的能力） */
+function buildVipPerkCopy(monthlyQuota) {
+  const monthly = Math.max(1, Number(monthlyQuota) || 48);
+  const items = [
+    {
+      title: '每月额度',
+      text: `每月 ${monthly} 积分，上海自然月重置；未用完不滚存。保存时先扣本月额度，再扣购买积分`,
+    },
+    {
+      title: '应用内免广告',
+      text: '信息流、详情页等原生广告免展示（不含启动封面广告）',
+    },
+    {
+      title: '全节日氛围',
+      text: '解锁全部节日主题装饰；非会员仅春节 / 圣诞',
+    },
+    {
+      title: '动态头像',
+      text: '可将 GIF 设为动态头像（仍按规则扣积分）；静态头像人人可设',
+    },
+    {
+      title: '拼豆超清导出',
+      text: '趣味工坊拼豆图纸可导出超清 PNG（会员专属档）',
+    },
+    {
+      title: '有效期',
+      text: '权益在会员有效期内一直生效，到期自动恢复普通权益',
+    },
+  ];
+  return {
+    vipPerkTitle: '会员权益',
+    vipPerkItems: items,
+    vipPerkLine: `会员权益：每月 ${monthly} 积分额度 · 应用内免广告 · 全节日氛围 · 动态头像 · 拼豆超清导出 · 有效期内一直生效`,
+    ruleLine: `包月含每月 ${monthly} 积分额度、应用内免广告（信息流/详情等原生广告，不含启动封面）、全节日氛围（非会员仅春节/圣诞）、动态头像与拼豆超清导出；额度自然月重置、未用完不滚存；先扣本月额度，再扣购买积分。`,
+  };
 }
 
 function withDealFields(plan, yuan) {
@@ -270,6 +309,7 @@ export function buildPricingPlansFromProducts(products) {
     })
     .filter(Boolean);
 
+  const vipPerk = buildVipPerkCopy(monthly);
   return {
     staticCost,
     animCost,
@@ -278,8 +318,7 @@ export function buildPricingPlansFromProducts(products) {
     videoCost,
     monthlyQuota: monthly,
     costLine: `保存：表情静态 ${staticCost} / 动态 ${animCost} · 壁纸 ${wallpaperCost} · 头像 ${avatarCost} · 视频 ${videoCost} 积分`,
-    ruleLine: `包月含每月额度、应用内免广告（信息流/详情等原生广告，不含启动封面广告）与全节日氛围（普通用户仅春节/圣诞）；额度自然月重置，未用完不滚存；先扣本月额度，再扣购买积分。`,
-    vipPerkLine: '会员权益：每月额度 · 应用内免广告 · 全节日氛围 · 有效期内一直生效',
+    ...vipPerk,
     buyTip: payOn
       ? '点「购买」可在小程序内支付到账；也可使用兑换码。'
       : '暂不支持在线支付。请使用兑换码兑换，或通过「我的 → 意见反馈」联系我们。',
@@ -402,6 +441,7 @@ function getPricingPlansFromConfig() {
     );
   });
 
+  const vipPerk = buildVipPerkCopy(monthly);
   return {
     staticCost,
     animCost,
@@ -410,8 +450,7 @@ function getPricingPlansFromConfig() {
     videoCost,
     monthlyQuota: monthly,
     costLine: `保存：表情静态 ${staticCost} / 动态 ${animCost} · 壁纸 ${wallpaperCost} · 头像 ${avatarCost} · 视频 ${videoCost} 积分`,
-    ruleLine: `包月含每月额度、应用内免广告（信息流/详情等原生广告，不含启动封面广告）与全节日氛围（普通用户仅春节/圣诞）；额度自然月重置，未用完不滚存；先扣本月额度，再扣购买积分。`,
-    vipPerkLine: '会员权益：每月额度 · 应用内免广告 · 全节日氛围 · 有效期内一直生效',
+    ...vipPerk,
     buyTip: payOn
       ? '点「购买」可在小程序内支付到账；也可使用兑换码。'
       : '暂不支持在线支付。请使用兑换码兑换，或通过「我的 → 意见反馈」联系我们。',

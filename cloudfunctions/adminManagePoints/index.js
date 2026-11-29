@@ -198,6 +198,10 @@ exports.main = async (event = {}) => {
           costVideo: event.costVideo,
           costBeadExport: event.costBeadExport,
           costBeadAdvanced: event.costBeadAdvanced,
+          costImageExport: event.costImageExport,
+          costAvatarCreate: event.costAvatarCreate,
+          costLibraryAnim: event.costLibraryAnim,
+          costLibraryStatic: event.costLibraryStatic,
         },
         { openid: OPENID },
       );

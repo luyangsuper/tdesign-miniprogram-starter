@@ -1,7 +1,7 @@
 <page-meta page-style="{{themeStyle}}" />
 <view class="admin-points" style="{{themeStyle}}">
   <view class="admin-points__tip">
-    见面礼 / 签到 / 公众号入口 / 信息流广告间隔 / 保存单价改完立即生效（扣费以云端为准，首页下次拉权益同步展示）。活动发积分只发给云库里已有账号的用户。公众号路径示例：pages/home/index?oaId=文章ID
+    见面礼 / 签到 / 公众号入口 / 信息流广告间隔 / 保存单价（含素材库默认）改完立即生效；各素材库「跟随默认 / 免费 / 自定义」点「保存本源」单独生效（扣费以云端为准）。活动发积分只发给云库里已有账号的用户。
   </view>
 
   <view wx:if="{{loading}}" class="admin-points__loading">
@@ -145,6 +145,8 @@
           bind:change="onHomeFeedAdEveryChange"
         />
       </view>
+    </view>
+    <view class="admin-points__card">
       <view class="admin-points__row">
         <view class="admin-points__meta">
           <view class="admin-points__label">素材库网格广告间隔</view>
@@ -264,6 +266,135 @@
           value="{{costVideo}}"
           bind:change="onCostVideoChange"
         />
+      </view>
+    </view>
+
+    <view class="admin-points__section">素材库默认单价</view>
+    <view class="admin-points__section-desc">
+      未单独配置的素材库走这里；单源可在下方改成免费或自定义。静图默认 2 / 动图默认 4。
+    </view>
+    <view class="admin-points__card">
+      <view class="admin-points__row">
+        <view class="admin-points__meta">
+          <view class="admin-points__label">素材库 · 静态</view>
+          <view class="admin-points__hint">png / webp 等 · 默认 2</view>
+        </view>
+        <t-input
+          class="admin-points__field admin-points__field--num"
+          type="number"
+          borderless
+          align="right"
+          suffix="积分"
+          value="{{costLibraryStatic}}"
+          bind:change="onCostLibraryStaticChange"
+        />
+      </view>
+    </view>
+    <view class="admin-points__card">
+      <view class="admin-points__row">
+        <view class="admin-points__meta">
+          <view class="admin-points__label">素材库 · 动态</view>
+          <view class="admin-points__hint">gif / lottie · 默认 4</view>
+        </view>
+        <t-input
+          class="admin-points__field admin-points__field--num"
+          type="number"
+          borderless
+          align="right"
+          suffix="积分"
+          value="{{costLibraryAnim}}"
+          bind:change="onCostLibraryAnimChange"
+        />
+      </view>
+    </view>
+
+    <view class="admin-points__section">素材库 · 按源定价</view>
+    <view class="admin-points__section-desc">
+      每个素材库可单独：跟随默认 / 免费 / 自定义静动积分。后续新加的源也会出现在这里。
+    </view>
+    <view wx:if="{{librarySourcesLoading}}" class="admin-points__loading admin-points__loading--inline">
+      <t-loading theme="circular" size="32rpx" text="加载素材库" />
+    </view>
+    <view wx:elif="{{!librarySources.length}}" class="admin-points__section-desc">
+      暂无素材库源，导入发布后可在此配置。
+    </view>
+    <view wx:else class="admin-points__lib-group">
+      <view
+        class="admin-points__lib-row"
+        wx:for="{{librarySources}}"
+        wx:key="id"
+      >
+        <view class="admin-points__lib-top">
+          <view class="admin-points__lib-main">
+            <text class="admin-points__lib-title">{{item.title}}</text>
+            <text class="admin-points__lib-meta">{{item.metaText}}</text>
+          </view>
+          <t-button
+            wx:if="{{item.dirty}}"
+            t-class="admin-points__lib-save"
+            theme="primary"
+            size="extra-small"
+            variant="light"
+            shape="round"
+            content="保存"
+            loading="{{librarySourceSavingId === item.id}}"
+            disabled="{{!!librarySourceSavingId}}"
+            data-id="{{item.id}}"
+            bind:tap="onSaveLibrarySource"
+          />
+        </view>
+
+        <view class="admin-points__lib-modes">
+          <view
+            class="admin-points__lib-mode {{item.pricingMode === 'default' ? 'admin-points__lib-mode--on' : ''}}"
+            data-id="{{item.id}}"
+            data-mode="default"
+            bind:tap="onLibrarySourceModeChange"
+          >跟随默认</view>
+          <view
+            class="admin-points__lib-mode {{item.pricingMode === 'free' ? 'admin-points__lib-mode--on' : ''}}"
+            data-id="{{item.id}}"
+            data-mode="free"
+            bind:tap="onLibrarySourceModeChange"
+          >免费</view>
+          <view
+            class="admin-points__lib-mode {{item.pricingMode === 'custom' ? 'admin-points__lib-mode--on' : ''}}"
+            data-id="{{item.id}}"
+            data-mode="custom"
+            bind:tap="onLibrarySourceModeChange"
+          >自定义</view>
+        </view>
+
+        <view wx:if="{{item.pricingMode === 'custom'}}" class="admin-points__lib-costs">
+          <view class="admin-points__lib-cost">
+            <text class="admin-points__lib-cost-label">静态</text>
+            <t-input
+              class="admin-points__field admin-points__field--num"
+              type="number"
+              borderless
+              align="right"
+              suffix="积分"
+              value="{{item.costStatic}}"
+              data-id="{{item.id}}"
+              data-field="costStatic"
+              bind:change="onLibrarySourceCostChange"
+            />
+          </view>
+          <view class="admin-points__lib-cost">
+            <text class="admin-points__lib-cost-label">动态</text>
+            <t-input
+              class="admin-points__field admin-points__field--num"
+              type="number"
+              borderless
+              align="right"
+              suffix="积分"
+              value="{{item.costAnim}}"
+              data-id="{{item.id}}"
+              data-field="costAnim"
+              bind:change="onLibrarySourceCostChange"
+            />
+          </view>
+        </view>
       </view>
     </view>
 

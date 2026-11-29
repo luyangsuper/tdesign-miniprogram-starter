@@ -824,9 +824,31 @@
     >
       <view class="my__pricing-sheet-desc">{{pricing.costLine}}</view>
       <view class="my__pricing-sheet-rule">{{pricing.ruleLine}}</view>
-      <view wx:if="{{pricing.vipPerkLine}}" class="my__pricing-vip-perk">
+      <view
+        wx:if="{{pricing.vipPerkItems && pricing.vipPerkItems.length}}"
+        class="my__pricing-vip-perk"
+      >
         <view class="my__pricing-vip-perk-icon">
-          <kubai-icon name="secured" size="32rpx" color="#07c160" />
+          <kubai-icon name="secured" size="48rpx" color="#07c160" />
+        </view>
+        <view class="my__pricing-vip-perk-body">
+          <text class="my__pricing-vip-perk-title">{{pricing.vipPerkTitle || '会员权益'}}</text>
+          <view
+            class="my__pricing-vip-perk-item"
+            wx:for="{{pricing.vipPerkItems}}"
+            wx:key="title"
+          >
+            <text class="my__pricing-vip-perk-item-title">{{item.title}}</text>
+            <text class="my__pricing-vip-perk-item-text">{{item.text}}</text>
+          </view>
+        </view>
+      </view>
+      <view
+        wx:elif="{{pricing.vipPerkLine}}"
+        class="my__pricing-vip-perk"
+      >
+        <view class="my__pricing-vip-perk-icon">
+          <kubai-icon name="secured" size="48rpx" color="#07c160" />
         </view>
         <text class="my__pricing-vip-perk-text">{{pricing.vipPerkLine}}</text>
       </view>
@@ -1846,6 +1868,7 @@
 
     <view class="pixabot-sheet__actions">
       <t-button
+        t-class="pixabot-sheet__btn-shuffle"
         theme="default"
         variant="outline"
         size="large"
@@ -1855,6 +1878,7 @@
         bind:tap="onPixabotShuffle"
       />
       <t-button
+        t-class="pixabot-sheet__btn-set"
         theme="primary"
         size="large"
         content="{{pixabotSetLabel}}"
@@ -1871,7 +1895,7 @@
         disabled="{{pixabotSetting}}"
         hover-class="pixabot-sheet__wx-outline--press"
       >
-        <t-icon name="logo-wechat-stroke" size="40rpx" />
+        <t-icon name="logo-wechat-stroke" size="36rpx" />
         <text>用微信头像</text>
       </button>
     </view>

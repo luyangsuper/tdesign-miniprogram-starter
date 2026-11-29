@@ -25,6 +25,9 @@ const DEFAULTS = {
   costBeadAdvanced: 1,
   /** 趣味工坊 · 图片工具箱：导出解锁积分消耗 */
   costImageExport: 2,
+  /** 素材库默认单价（可被 lib_sources.costs 按源覆盖） */
+  costLibraryAnim: 4,
+  costLibraryStatic: 2,
 };
 
 function clampPoints(n, fallback) {
@@ -102,6 +105,14 @@ function normalizeSettings(raw = {}) {
       raw.costImageExport,
       DEFAULTS.costImageExport,
     ),
+    costLibraryAnim: clampDownloadCost(
+      raw.costLibraryAnim,
+      DEFAULTS.costLibraryAnim,
+    ),
+    costLibraryStatic: clampDownloadCost(
+      raw.costLibraryStatic,
+      DEFAULTS.costLibraryStatic,
+    ),
   };
 }
 
@@ -113,6 +124,8 @@ function downloadCostsFromSettings(settings = {}) {
     wallpaper: s.costWallpaper,
     avatar: s.costAvatar,
     video: s.costVideo,
+    libraryAnim: s.costLibraryAnim,
+    libraryStatic: s.costLibraryStatic,
   };
 }
 
@@ -205,6 +218,14 @@ async function savePointsSettings(db, patch, meta = {}) {
       patch.costImageExport !== undefined && patch.costImageExport !== null
         ? patch.costImageExport
         : prev.costImageExport,
+    costLibraryAnim:
+      patch.costLibraryAnim !== undefined && patch.costLibraryAnim !== null
+        ? patch.costLibraryAnim
+        : prev.costLibraryAnim,
+    costLibraryStatic:
+      patch.costLibraryStatic !== undefined && patch.costLibraryStatic !== null
+        ? patch.costLibraryStatic
+        : prev.costLibraryStatic,
   });
   await ensureAppConfigCollection(db);
   try {

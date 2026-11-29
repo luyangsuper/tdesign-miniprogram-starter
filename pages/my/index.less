@@ -573,30 +573,65 @@
 
 .my__pricing-vip-perk {
   display: flex;
-  align-items: center;
-  gap: 12rpx;
+  align-items: flex-start;
+  gap: 16rpx;
   margin-bottom: 20rpx;
-  padding: 14rpx 16rpx;
-  border-radius: 14rpx;
+  padding: 18rpx 16rpx;
+  border-radius: 16rpx;
   background: rgba(7, 193, 96, 0.1);
   box-sizing: border-box;
 }
 
 .my__pricing-vip-perk-icon {
   flex-shrink: 0;
-  width: 32rpx;
-  height: 32rpx;
+  width: 56rpx;
+  height: 56rpx;
+  margin-top: 2rpx;
+  border-radius: 14rpx;
+  background: rgba(7, 193, 96, 0.16);
   display: flex;
   align-items: center;
   justify-content: center;
-  /* 抵消 t-icon 字形视觉偏上 */
-  transform: translateY(1rpx);
+}
+
+.my__pricing-vip-perk-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10rpx;
+}
+
+.my__pricing-vip-perk-title {
+  .ui-body();
+  font-weight: 700;
+  color: #07c160;
+  line-height: 1.3;
+}
+
+.my__pricing-vip-perk-item {
+  display: flex;
+  flex-direction: column;
+  gap: 2rpx;
+}
+
+.my__pricing-vip-perk-item-title {
+  .ui-caption();
+  font-weight: 650;
+  color: #0f766e;
+  line-height: 1.35;
+}
+
+.my__pricing-vip-perk-item-text {
+  .ui-caption();
+  color: rgba(15, 118, 110, 0.72);
+  line-height: 1.45;
 }
 
 .my__pricing-vip-perk-text {
   flex: 1;
   .ui-caption();
-  color: var(--td-text-color-primary);
+  color: rgba(15, 118, 110, 0.82);
   line-height: 1.45;
 }
 
@@ -621,8 +656,8 @@
   display: flex;
   flex-direction: row;
   align-items: center;
-  gap: 14rpx;
-  padding: 18rpx 16rpx;
+  gap: 16rpx;
+  padding: 20rpx 16rpx;
   margin-bottom: 12rpx;
   border-radius: 18rpx;
   box-sizing: border-box;
@@ -679,9 +714,9 @@
 }
 
 .my__pricing-card-icon {
-  width: 76rpx;
-  height: 76rpx;
-  border-radius: 20rpx;
+  width: 96rpx;
+  height: 96rpx;
+  border-radius: 22rpx;
   background: var(--plan-icon-bg);
   display: flex;
   align-items: center;
@@ -690,8 +725,8 @@
 }
 
 .my__pricing-card-emoji {
-  width: 52rpx;
-  height: 52rpx;
+  width: 68rpx;
+  height: 68rpx;
 }
 
 .my__pricing-card-main {
@@ -774,7 +809,7 @@
   flex-wrap: nowrap;
   align-items: center;
   justify-content: flex-end;
-  gap: 10rpx;
+  gap: 12rpx;
 }
 
 .my__pricing-card-btn {
@@ -785,7 +820,9 @@
   --td-button-light-active-bg-color: var(--plan-accent-soft) !important;
   --td-button-light-border-color: var(--plan-icon-bg) !important;
   --td-button-light-active-border-color: var(--plan-accent-soft) !important;
-  --td-button-extra-small-padding-horizontal: 14rpx !important;
+  --td-button-extra-small-padding-horizontal: 18rpx !important;
+  --td-button-extra-small-height: 52rpx !important;
+  min-width: 96rpx !important;
   border: 0 solid transparent !important;
   margin: 0 !important;
   font-weight: 600 !important;
@@ -2875,9 +2912,12 @@
 }
 
 .pixabot-sheet {
+  --pixabot-pad-x: 24rpx;
+  --pixabot-gap: 16rpx;
+  --pixabot-btn-h: 88rpx;
   background: var(--td-bg-color-container);
   border-radius: 24rpx 24rpx 0 0;
-  padding: 8rpx 0 calc(24rpx + env(safe-area-inset-bottom));
+  padding: 8rpx 0 calc(20rpx + env(safe-area-inset-bottom));
   max-height: 78vh;
   display: flex;
   flex-direction: column;
@@ -2886,7 +2926,7 @@
   &__head {
     display: flex;
     align-items: center;
-    padding: 16rpx 24rpx 8rpx;
+    padding: 12rpx var(--pixabot-pad-x) 6rpx;
   }
 
   &__title {
@@ -2901,7 +2941,7 @@
   &__hint {
     .ui-caption();
     display: block;
-    padding: 0 24rpx 16rpx;
+    padding: 0 var(--pixabot-pad-x) var(--pixabot-gap);
   }
 
   &__preview-wrap {
@@ -2909,7 +2949,7 @@
     flex-direction: column;
     align-items: center;
     gap: 12rpx;
-    padding: 8rpx 24rpx 20rpx;
+    padding: 0 var(--pixabot-pad-x) var(--pixabot-gap);
     position: relative;
     z-index: 1;
     overflow: hidden;
@@ -2979,8 +3019,8 @@
   &__formats {
     display: flex;
     align-items: stretch;
-    gap: 8rpx;
-    margin: 0 24rpx 8rpx;
+    gap: 12rpx;
+    margin: 0 var(--pixabot-pad-x) 8rpx;
   }
 
   &__format-cell {
@@ -2995,7 +3035,7 @@
     margin: 0 !important;
     box-sizing: border-box !important;
     justify-content: center !important;
-    min-height: 64rpx;
+    min-height: 68rpx;
     font-weight: 600;
   }
 
@@ -3008,13 +3048,13 @@
   &__format-hint {
     .ui-caption();
     display: block;
-    padding: 0 24rpx 16rpx;
+    padding: 0 var(--pixabot-pad-x) var(--pixabot-gap);
     color: var(--td-text-color-placeholder);
   }
 
   &__colors {
-    margin: 0 0 16rpx;
-    padding: 0 24rpx;
+    margin: 0 0 var(--pixabot-gap);
+    padding: 0 var(--pixabot-pad-x);
   }
 
   &__colors-scroll {
@@ -3025,22 +3065,22 @@
   &__colors-row {
     display: inline-flex;
     align-items: center;
-    gap: 8rpx;
-    padding: 4rpx 0;
+    gap: 12rpx;
+    padding: 2rpx 0;
   }
 
   &__swatch-wrap {
     position: relative;
     flex-shrink: 0;
-    width: 84rpx;
-    height: 84rpx;
+    width: 80rpx;
+    height: 80rpx;
     display: flex;
     align-items: center;
     justify-content: center;
     box-sizing: border-box;
 
     &--on .pixabot-sheet__swatch {
-      transform: scale(1.08);
+      transform: scale(1.06);
       opacity: 1;
     }
 
@@ -3087,7 +3127,7 @@
     display: flex;
     align-items: stretch;
     gap: 4rpx;
-    margin: 0 24rpx 16rpx;
+    margin: 0 var(--pixabot-pad-x) var(--pixabot-gap);
     padding: 6rpx;
     border-radius: 999rpx;
     background: var(--td-bg-color-secondarycontainer);
@@ -3106,7 +3146,7 @@
     margin: 0 !important;
     box-sizing: border-box !important;
     justify-content: center !important;
-    min-height: 64rpx;
+    min-height: 68rpx;
     border-radius: 999rpx !important;
   }
 
@@ -3119,7 +3159,8 @@
 
   &__parts {
     width: 100%;
-    padding: 0 16rpx 8rpx;
+    padding: 0 var(--pixabot-pad-x);
+    margin-bottom: var(--pixabot-gap);
     box-sizing: border-box;
   }
 
@@ -3128,13 +3169,12 @@
     flex-direction: row;
     align-items: center;
     gap: 12rpx;
-    padding: 0 8rpx;
   }
 
   &__part {
     flex-shrink: 0;
-    width: 96rpx;
-    height: 96rpx;
+    width: 100rpx;
+    height: 100rpx;
     border-radius: 16rpx;
     background: var(--td-bg-color-secondarycontainer);
     box-sizing: border-box;
@@ -3151,8 +3191,8 @@
   }
 
   &__part-img {
-    width: 72rpx;
-    height: 72rpx;
+    width: 76rpx;
+    height: 76rpx;
     image-rendering: pixelated;
     image-rendering: -moz-crisp-edges;
   }
@@ -3160,43 +3200,59 @@
   &__actions {
     display: flex;
     align-items: stretch;
-    gap: 16rpx;
-    padding: 20rpx 24rpx 8rpx;
+    gap: 12rpx;
+    padding: 0 var(--pixabot-pad-x) 12rpx;
     box-sizing: border-box;
 
     t-button,
-    .t-button,
+    .t-button {
+      height: var(--pixabot-btn-h) !important;
+      min-height: var(--pixabot-btn-h) !important;
+      margin: 0 !important;
+      box-sizing: border-box !important;
+    }
+
+    .pixabot-sheet__btn-shuffle {
+      flex: 0 0 30%;
+      max-width: 220rpx;
+      min-width: 0;
+    }
+
+    .pixabot-sheet__btn-set {
+      flex: 1 1 auto;
+      min-width: 0;
+    }
+
     .pixabot-sheet__wx-outline {
       flex: 1;
+      width: 100%;
       min-width: 0;
     }
 
     &--second {
       padding-top: 0;
-
-      .pixabot-sheet__wx-outline {
-        flex: 1;
-        width: 100%;
-      }
+      padding-bottom: 8rpx;
     }
   }
 
-  /* 对齐 t-button outline large，供 chooseAvatar 原生按钮使用 */
+  /* 对齐主操作按钮高度，供 chooseAvatar 原生按钮使用 */
   &__wx-outline {
     margin: 0;
     padding: 0 24rpx;
-    height: 96rpx;
+    height: var(--pixabot-btn-h);
+    min-height: var(--pixabot-btn-h);
     box-sizing: border-box;
     border-radius: 12rpx;
     background: var(--td-bg-color-container);
     border: 2rpx solid var(--td-component-border);
     color: var(--td-text-color-primary);
-    font-size: 32rpx;
+    font-size: 30rpx;
     font-weight: 600;
     display: flex;
     align-items: center;
     justify-content: center;
     gap: 12rpx;
+    line-height: 1.2;
 
     &::after {
       border: none;
@@ -3215,7 +3271,7 @@
     .ui-caption();
     display: block;
     text-align: center;
-    padding: 8rpx 24rpx 0;
+    padding: 4rpx var(--pixabot-pad-x) 0;
     color: var(--td-text-color-placeholder);
     font-size: 20rpx;
   }
