@@ -93,6 +93,30 @@
       </view>
     </view>
 
+    <view class="dash__section">今日趣图保存</view>
+    <view class="dash__grid">
+      <view class="dash__stat">
+        <text class="dash__stat-num">{{summary.jinriDownloadsToday}}</text>
+        <text class="dash__stat-label">今日保存</text>
+      </view>
+      <view class="dash__stat">
+        <text class="dash__stat-num">{{summary.jinriAdSavesToday}}</text>
+        <text class="dash__stat-label">广告直存</text>
+      </view>
+      <view class="dash__stat">
+        <text class="dash__stat-num">{{summary.jinriPointsSavesToday}}</text>
+        <text class="dash__stat-label">积分保存</text>
+      </view>
+      <view class="dash__stat">
+        <text class="dash__stat-num">{{summary.jinriFreeSavesToday}}</text>
+        <text class="dash__stat-label">免费保存</text>
+      </view>
+      <view class="dash__stat">
+        <text class="dash__stat-num">{{summary.jinriPointsSpentToday}}</text>
+        <text class="dash__stat-label">今日消耗积分</text>
+      </view>
+    </view>
+
     <view class="dash__section dash__section--row">
       <view class="dash__section-head">
         <text>累计</text>
@@ -163,6 +187,22 @@
         <view class="dash__stat-icon"><kubai-icon name="chevron-right" size="28rpx" color="{{themeBrand || '#00b853'}}" /></view>
         <text class="dash__stat-num">{{periodSummary.workshopUses}}</text>
         <text class="dash__stat-label">工坊使用</text>
+      </view>
+      <view class="dash__stat">
+        <text class="dash__stat-num">{{periodSummary.jinriDownloads}}</text>
+        <text class="dash__stat-label">趣图保存</text>
+      </view>
+      <view class="dash__stat">
+        <text class="dash__stat-num">{{periodSummary.jinriAdSaves}}</text>
+        <text class="dash__stat-label">趣图·广告</text>
+      </view>
+      <view class="dash__stat">
+        <text class="dash__stat-num">{{periodSummary.jinriPointsSaves}}</text>
+        <text class="dash__stat-label">趣图·积分</text>
+      </view>
+      <view class="dash__stat">
+        <text class="dash__stat-num">{{periodSummary.jinriPointsSpent}}</text>
+        <text class="dash__stat-label">趣图耗分</text>
       </view>
     </view>
 

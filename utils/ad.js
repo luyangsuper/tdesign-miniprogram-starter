@@ -36,39 +36,41 @@ function getPageAd(page, unitId) {
   return ad;
 }
 
+function normalizeRewardSlot(raw) {
+  const s = String(raw || '').trim();
+  if (
+    s === 'save' ||
+    s === 'checkin' ||
+    s === 'puzzleHintLight' ||
+    s === 'puzzleHintStrong'
+  ) {
+    return s;
+  }
+  return 'reward';
+}
+
 /**
- * 播放激励视频广告。
- * @param {{ page?: any, slot?: 'reward'|'save'|'checkin'|'puzzleHintLight'|'puzzleHintStrong', unitId?: string }} [opts]
- * @returns {Promise<boolean>} 是否完整观看
+ * 播放激励广告并返回原因（区分未打开 / 未看完 / 成功）。
+ * @param {{ page?: any, slot?: string, unitId?: string }} [opts]
+ * @returns {Promise<{ ok: boolean, reason: 'ended'|'skipped'|'error'|'unavailable' }>}
  */
-export function showRewardedAd(opts = {}) {
-  const raw = String(opts.slot || '').trim();
-  const slot =
-    raw === 'save' ||
-    raw === 'checkin' ||
-    raw === 'puzzleHintLight' ||
-    raw === 'puzzleHintStrong'
-      ? raw
-      : 'reward';
+export function showRewardedAdResult(opts = {}) {
+  const slot = normalizeRewardSlot(opts.slot);
   const unitId = String(
     opts.unitId ||
       getRewardedAdUnitId(slot === 'puzzleHintStrong' ? 'reward' : slot),
   ).trim();
-  if (!unitId) {
-    wx.showToast({ title: '暂未配置广告，请先兑换', icon: 'none' });
-    return Promise.resolve(false);
-  }
-  if (!wx.createRewardedVideoAd) {
-    wx.showToast({ title: '当前基础库不支持激励广告', icon: 'none' });
-    return Promise.resolve(false);
+  if (!unitId || !wx.createRewardedVideoAd) {
+    return Promise.resolve({ ok: false, reason: 'unavailable' });
   }
 
   return new Promise((resolve) => {
     let settled = false;
-    const finish = (ok) => {
+    let shown = false;
+    const finish = (ok, reason) => {
       if (settled) return;
       settled = true;
-      resolve(!!ok);
+      resolve({ ok: !!ok, reason });
     };
 
     const page =
@@ -82,29 +84,60 @@ export function showRewardedAd(opts = {}) {
     const onClose = (res) => {
       ad.offClose(onClose);
       ad.offError(onError);
-      finish(!!(res && res.isEnded));
+      if (!shown) {
+        finish(false, 'error');
+        return;
+      }
+      if (res && res.isEnded) finish(true, 'ended');
+      else finish(false, 'skipped');
     };
 
     const onError = (err) => {
       console.error('[ad]', slot, err);
       ad.offClose(onClose);
       ad.offError(onError);
-      wx.showToast({ title: '广告加载失败，请稍后重试', icon: 'none' });
-      finish(false);
+      finish(false, 'error');
     };
 
     ad.onClose(onClose);
     ad.onError(onError);
 
-    ad
-      .show()
-      .catch(() =>
-        ad
-          .load()
-          .then(() => ad.show())
-          .catch(onError),
-      );
+    const markShownAndShow = () =>
+      ad.show().then(() => {
+        shown = true;
+      });
+
+    markShownAndShow().catch(() =>
+      ad
+        .load()
+        .then(() => markShownAndShow())
+        .catch(onError),
+    );
   });
+}
+
+/**
+ * 播放激励视频广告。
+ * @param {{ page?: any, slot?: 'reward'|'save'|'checkin'|'puzzleHintLight'|'puzzleHintStrong', unitId?: string, silent?: boolean }} [opts]
+ * @returns {Promise<boolean>} 是否完整观看
+ */
+export async function showRewardedAd(opts = {}) {
+  const silent = !!opts.silent;
+  const res = await showRewardedAdResult(opts);
+  if (res.ok) return true;
+  if (silent) return false;
+  if (res.reason === 'unavailable') {
+    wx.showToast({
+      title: !wx.createRewardedVideoAd
+        ? '当前基础库不支持激励广告'
+        : '暂未配置广告，请先兑换',
+      icon: 'none',
+    });
+  } else if (res.reason === 'error') {
+    wx.showToast({ title: '广告未能打开，请稍后重试', icon: 'none' });
+  }
+  // skipped：由业务决定是否提示「需看完」
+  return false;
 }
 
 /** @deprecated 使用 isRewardedAdReady */

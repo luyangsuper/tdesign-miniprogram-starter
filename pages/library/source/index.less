@@ -13,6 +13,9 @@
   .ui-type-tokens();
 
   &__nav-title {
+    display: inline-flex;
+    align-items: center;
+    gap: 10rpx;
     .ui-strong();
     color: var(--td-text-color-primary);
   }
@@ -113,6 +116,40 @@
       background: transparent;
       box-shadow: none;
     }
+  }
+
+  &__name-row {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6rpx;
+    min-width: 0;
+  }
+
+  &__free-chip {
+    flex-shrink: 0;
+    padding: 0 8rpx;
+    height: 28rpx;
+    line-height: 28rpx;
+    border-radius: 6rpx;
+    font-size: 18rpx;
+    font-weight: 600;
+    /* TDesign success-1 最浅、success-5 主色；勿反用否则成深底浅字 */
+    color: #3cb772;
+    background: rgba(60, 183, 114, 0.14);
+  }
+
+  &__cost-chip {
+    flex-shrink: 0;
+    padding: 0 8rpx;
+    height: 28rpx;
+    line-height: 28rpx;
+    border-radius: 6rpx;
+    font-size: 18rpx;
+    font-weight: 600;
+    color: var(--td-text-color-secondary);
+    background: var(--td-bg-color-secondarycontainer);
   }
 
   &__stage-bg {
@@ -224,13 +261,18 @@
   }
 
   &__name {
-    width: 100%;
+    min-width: 0;
+    max-width: 100%;
     font-size: 20rpx;
     color: var(--td-text-color-secondary);
     text-align: center;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+
+  &__name-row &__name {
+    flex: 0 1 auto;
   }
 
   &__footer {

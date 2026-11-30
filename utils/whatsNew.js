@@ -9,13 +9,24 @@ const STORAGE_KEY = 'whats_new_seen_version';
  * 与 package.json version 对齐；发版必改。
  * 未在 RELEASES 里登记的版本不会出红点。
  */
-export const APP_VERSION = '3.6.0';
+export const APP_VERSION = '3.7.0';
 
 /**
  * @typedef {{ version: string, title?: string, items: string[] }} WhatsNewRelease
  * @type {WhatsNewRelease[]}
  */
 export const RELEASES = [
+  {
+    version: '3.7.0',
+    title: '更新说明',
+    items: [
+      '首页新增「今日趣图」：当天上新可横滑预览，点「查看全部」进全部趣图',
+      '趣图支持单张定价；免费更轻量展示，首页入口用「精选」角标',
+      '素材库付费保存可二选一：看广告直存，或直接花积分',
+      '广告条数按标价折算（默认每条抵 2 积分，例如 4 分需连看 2 条）',
+      '保存弹层改为「看广告 / N积分」两个按钮，路径更清楚',
+    ],
+  },
   {
     version: '3.6.0',
     title: '更新说明',

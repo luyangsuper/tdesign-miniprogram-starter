@@ -8,20 +8,29 @@
     bind:go-back="onBack"
     custom-style="{{navBarStyle}}"
   >
-    <view slot="title" class="lib-src__nav-title">{{sourceTitle}}</view>
+    <view slot="title" class="lib-src__nav-title">
+      <text>{{sourceTitle}}</text>
+      <t-tag
+        wx:if="{{sourceIsFree}}"
+        size="small"
+        variant="light"
+        theme="success"
+      >免费</t-tag>
+    </view>
   </t-navbar>
 
   <view class="lib-src__toolbar">
     <t-search
       value="{{keyword}}"
       shape="round"
-      placeholder="搜索表情名称"
+      placeholder="{{sourceId === 'jinri' ? '搜索含义 / 名称' : '搜索表情名称'}}"
       clearable
       bind:change="onSearchChange"
       bind:submit="onSearchSubmit"
       bind:clear="onSearchClear"
     />
     <scroll-view
+      wx:if="{{!hideGroups}}"
       class="lib-src__cats"
       scroll-x
       enhanced
@@ -162,7 +171,7 @@
                 wx:if="{{item.previewUrl}}"
                 src="{{item.previewUrl}}"
                 file-id="{{item.previewFileID}}"
-                mode="aspectFit"
+                mode="{{sourceId === 'jinri' ? 'aspectFill' : 'aspectFit'}}"
                 shape="round"
                 lazy
                 transparent
@@ -172,7 +181,17 @@
               />
               <view wx:else class="lib-src__thumb lib-src__thumb--ph">?</view>
             </view>
-            <text class="lib-src__name">{{item.name}}</text>
+            <view class="lib-src__name-row">
+              <text class="lib-src__name">{{item.name}}</text>
+              <text
+                wx:if="{{sourceId === 'jinri' && item.isFree}}"
+                class="lib-src__free-chip"
+              >免费</text>
+              <text
+                wx:elif="{{sourceId === 'jinri' && item.costPoints > 0}}"
+                class="lib-src__cost-chip"
+              >{{item.costPoints}}积分</text>
+            </view>
           </view>
         </block>
       </view>
@@ -263,9 +282,10 @@
       t-class="lib-src__mood-assign"
     />
 
+    <!-- 免费 GIF：发给好友 + 保存 -->
     <view
       class="lib-src__sheet-actions"
-      wx:if="{{downloadFormat === 'gif' && unitCost <= 0}}"
+      wx:if="{{unitCost <= 0 && downloadFormat === 'gif'}}"
     >
       <t-button
         class="lib-src__sheet-action"
@@ -288,6 +308,31 @@
         bind:tap="onSave"
       />
     </view>
+    <!-- 付费：看广告 / N积分 两个按钮 -->
+    <view class="lib-src__sheet-actions" wx:elif="{{unitCost > 0}}">
+      <t-button
+        wx:if="{{canSaveByAd}}"
+        class="lib-src__sheet-action"
+        theme="light"
+        size="large"
+        shape="round"
+        loading="{{saving}}"
+        disabled="{{saving || !downloadFormat}}"
+        content="{{saveAdBtnText}}"
+        bind:tap="onSaveByAd"
+      />
+      <t-button
+        class="lib-src__sheet-action"
+        theme="primary"
+        size="large"
+        shape="round"
+        loading="{{saving}}"
+        disabled="{{saving || !downloadFormat}}"
+        content="{{unitCost}}积分保存"
+        bind:tap="onSaveByPoints"
+      />
+    </view>
+    <!-- 免费非 GIF：单按钮 -->
     <t-button
       wx:else
       theme="primary"

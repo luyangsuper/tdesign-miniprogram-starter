@@ -6,6 +6,8 @@ const db = cloud.database();
 const _ = db.command;
 
 const FALLBACK_ADMINS = ['oOtg0xqcOEHgBAL7u3M7g9S8ln2c'];
+/** 今日趣图专用源 */
+const SOURCE_JINRI = 'jinri';
 
 function getAdminList() {
   const fromEnv = process.env.ADMIN_OPENIDS || '';
@@ -247,40 +249,84 @@ async function upsertItems(sourceId, items = []) {
       }
       const docId = String((raw && raw._id) || `${sourceId}_${externalKey}`).trim();
       const files = cleanFiles(raw && raw.files);
-      const groupKey = String((raw && (raw.groupKey || raw.category)) || '').trim();
-      const groupId = String((raw && raw.groupId) || (groupKey ? `${sourceId}_${groupKey}` : '')).trim();
+      const isJinri = sourceId === SOURCE_JINRI;
+      const groupKey = isJinri
+        ? ''
+        : String((raw && (raw.groupKey || raw.category)) || '').trim();
+      const groupId = String(
+        (raw && raw.groupId) || (groupKey ? `${sourceId}_${groupKey}` : ''),
+      ).trim();
+      const meaning = String(
+        (raw && (raw.meaning || (raw.meta && raw.meta.caption))) || '',
+      ).trim();
       const name = String(
         (raw && raw.name) ||
+          meaning ||
           (raw && raw.meta && raw.meta.zhName) ||
-          externalKey,
+          (isJinri ? '趣图' : externalKey),
       )
         .trim()
         .slice(0, 80);
+      const tags = Array.isArray(raw.tags)
+        ? raw.tags.map((t) => String(t).trim()).filter(Boolean).slice(0, 20)
+        : isJinri
+          ? [meaning, 'jinri', sourceId].filter(Boolean).slice(0, 12)
+          : [];
+      const metaBase =
+        raw && raw.meta && typeof raw.meta === 'object' ? { ...raw.meta } : { slug: externalKey };
+      if (meaning) metaBase.caption = meaning;
+      const costPointsExplicit =
+        raw && raw.costPoints != null && raw.costPoints !== '';
+      let costPoints;
+      if (costPointsExplicit) {
+        const n = Number(raw.costPoints);
+        if (Number.isFinite(n) && n >= 0) costPoints = Math.min(999, Math.floor(n));
+      }
       const data = {
         sourceId,
         groupId,
         groupKey,
         externalKey,
         name,
-        tags: Array.isArray(raw.tags) ? raw.tags.map((t) => String(t).trim()).filter(Boolean).slice(0, 20) : [],
+        tags,
         previewFileID: String((raw && raw.previewFileID) || '').trim(),
         previewUrl: String((raw && raw.previewUrl) || '').trim(),
         files,
-        meta: raw && raw.meta && typeof raw.meta === 'object' ? raw.meta : { slug: externalKey },
+        meta: metaBase,
         sort: Math.max(0, Number((raw && raw.sort) || 0)),
         status: (raw && raw.status) === 'draft' ? 'draft' : 'published',
         updatedAt: db.serverDate(),
       };
+      if (costPoints != null) data.costPoints = costPoints;
+      const createdBy = String((raw && raw.createdBy) || '').trim();
+      const uploaderOpenid = String((raw && raw.uploaderOpenid) || '').trim();
+      if (createdBy) data.createdBy = createdBy;
+      if (uploaderOpenid) data.uploaderOpenid = uploaderOpenid;
       if (!data.previewFileID && !data.previewUrl) {
-        data.previewFileID = files.webp || files.gif || files.png || '';
+        data.previewFileID =
+          files.webp || files.gif || files.png || files.jpg || files.jpeg || '';
       }
       const ref = db.collection('lib_items').doc(docId);
+      let existing = null;
       try {
         // eslint-disable-next-line no-await-in-loop
-        await ref.get();
-        // eslint-disable-next-line no-await-in-loop
-        await ref.update({ data });
+        const snap = await ref.get();
+        existing = snap.data || null;
       } catch (e) {
+        existing = null;
+      }
+      if (existing) {
+        const patch = { ...data };
+        // 未显式传价时保留原 costPoints，避免 jinri 默认 2 分覆盖已改价/免费
+        if (!costPointsExplicit) delete patch.costPoints;
+        // 空 tags 数组不覆盖已有标签（调用方未传 tags 时上面可能是 []）
+        if (!Array.isArray(raw && raw.tags) && !(isJinri && tags.length)) {
+          delete patch.tags;
+        }
+        // eslint-disable-next-line no-await-in-loop
+        await ref.update({ data: patch });
+      } else {
+        if (isJinri && costPoints == null) data.costPoints = 2;
         // eslint-disable-next-line no-await-in-loop
         await ref.set({
           data: {
@@ -1600,6 +1646,264 @@ async function importAnimateApiPage(event = {}) {
   };
 }
 
+async function ensureJinriSource() {
+  const ref = db.collection('lib_sources').doc(SOURCE_JINRI);
+  let exists = false;
+  let row = null;
+  try {
+    const snap = await ref.get();
+    row = snap.data || null;
+    exists = !!row;
+  } catch (e) {
+    exists = false;
+  }
+  if (exists) {
+    const patch = {};
+    if (row.hubHidden !== true) patch.hubHidden = true;
+    const costs = presentSourceCosts(row.costs);
+    if (!costs) patch.costs = { anim: 2, static: 2 };
+    if (!String(row.title || '').trim()) patch.title = '今日趣图';
+    if (Object.keys(patch).length) {
+      patch.updatedAt = db.serverDate();
+      await ref.update({ data: patch });
+    }
+    return { id: SOURCE_JINRI };
+  }
+  await ref.set({
+    data: {
+      id: SOURCE_JINRI,
+      title: '今日趣图',
+      subtitle: '分享',
+      desc: '单张或一组图/GIF，可选含义；首页横滑入口',
+      uiTemplate: 'animated_multiformat',
+      formatsDefault: ['gif', 'png', 'webp', 'jpg'],
+      coverFileID: '',
+      previewFileIDs: [],
+      itemCount: 0,
+      groupCount: 0,
+      status: 'published',
+      enabled: true,
+      sort: 5,
+      costs: { anim: 2, static: 2 },
+      hubHidden: true,
+      createdAt: db.serverDate(),
+      updatedAt: db.serverDate(),
+    },
+  });
+  return { id: SOURCE_JINRI };
+}
+
+async function updateItem(event = {}) {
+  const itemId = String(event.itemId || event.id || '').trim();
+  if (!itemId) throw new Error('缺少 itemId');
+  const ref = db.collection('lib_items').doc(itemId);
+  const snap = await ref.get();
+  const row = snap.data;
+  if (!row) throw new Error('条目不存在');
+
+  const patch = { updatedAt: db.serverDate() };
+  if (event.name != null) {
+    patch.name = String(event.name).trim().slice(0, 80);
+  }
+  if (event.meaning != null || event.caption != null) {
+    const meaning = String(event.meaning != null ? event.meaning : event.caption)
+      .trim()
+      .slice(0, 80);
+    const prevMeta =
+      row.meta && typeof row.meta === 'object' ? { ...row.meta } : {};
+    prevMeta.caption = meaning;
+    patch.meta = prevMeta;
+    if (meaning && event.name == null) patch.name = meaning;
+    const sid = String(row.sourceId || '').trim();
+    if (sid === SOURCE_JINRI) {
+      patch.tags = [meaning, SOURCE_JINRI, 'jinri'].filter(Boolean).slice(0, 12);
+    } else if (meaning) {
+      const prevTags = Array.isArray(row.tags)
+        ? row.tags.map((t) => String(t || '').trim()).filter(Boolean)
+        : [];
+      patch.tags = [meaning, ...prevTags.filter((t) => t !== meaning)].slice(0, 20);
+    }
+  }
+  if (event.status != null) {
+    patch.status = event.status === 'draft' ? 'draft' : 'published';
+  }
+  if (event.costPoints != null && event.costPoints !== '') {
+    const n = Number(event.costPoints);
+    if (!Number.isFinite(n) || n < 0) throw new Error('积分须为 ≥0 的数字');
+    patch.costPoints = Math.min(999, Math.floor(n));
+  }
+  await ref.update({ data: patch });
+  return { id: itemId, costPoints: patch.costPoints };
+}
+
+async function deleteItem(event = {}) {
+  const itemId = String(event.itemId || event.id || '').trim();
+  if (!itemId) throw new Error('缺少 itemId');
+  const ref = db.collection('lib_items').doc(itemId);
+  const snap = await ref.get();
+  const row = snap.data;
+  if (!row) throw new Error('条目不存在');
+
+  const files = (row.files && typeof row.files === 'object' ? row.files : {}) || {};
+  const fileList = [
+    ...Object.values(files).map((v) => String(v || '').trim()),
+    String(row.previewFileID || '').trim(),
+  ].filter((x) => x.startsWith('cloud://'));
+
+  await ref.remove();
+
+  if (fileList.length) {
+    try {
+      await cloud.deleteFile({ fileList: [...new Set(fileList)] });
+    } catch (e) {
+      console.warn('[adminUpsertLibrary] deleteFile', e.message || e);
+    }
+  }
+
+  const sourceId = String(row.sourceId || '').trim();
+  if (sourceId) {
+    try {
+      await refreshCounts(sourceId);
+    } catch (e) {
+      /* ignore */
+    }
+  }
+  return { id: itemId };
+}
+
+async function listDailyItemsAdmin(event = {}) {
+  await ensureJinriSource();
+  const keyword = String(event.keyword || '')
+    .trim()
+    .slice(0, 40);
+  const page = Math.max(1, Math.floor(Number(event.page) || 1));
+  const pageSize = Math.min(60, Math.max(1, Math.floor(Number(event.pageSize) || 40)));
+  const skip = (page - 1) * pageSize;
+  const conds = [{ sourceId: SOURCE_JINRI }];
+  if (keyword) {
+    const reg = db.RegExp({
+      regexp: keyword.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'),
+      options: 'i',
+    });
+    conds.push(_.or([{ name: reg }, { externalKey: reg }, { tags: reg }]));
+  }
+  const where = conds.length === 1 ? conds[0] : _.and(conds);
+
+  let total = 0;
+  try {
+    const c = await db.collection('lib_items').where(where).count();
+    total = c.total || 0;
+  } catch (e) {
+    total = 0;
+  }
+
+  let rows = [];
+  try {
+    const res = await db
+      .collection('lib_items')
+      .where(where)
+      .orderBy('sort', 'desc')
+      .skip(skip)
+      .limit(pageSize)
+      .get();
+    rows = res.data || [];
+  } catch (e) {
+    const res = await db
+      .collection('lib_items')
+      .where(where)
+      .skip(skip)
+      .limit(pageSize)
+      .get();
+    rows = (res.data || [])
+      .slice()
+      .sort((a, b) => (Number(b.sort) || 0) - (Number(a.sort) || 0));
+  }
+
+  const fileIds = [];
+  rows.forEach((row) => {
+    const files = row.files || {};
+    const id =
+      String(row.previewFileID || '').trim() ||
+      String(files.png || files.jpg || files.jpeg || files.webp || files.gif || '').trim();
+    if (id && id.startsWith('cloud://')) fileIds.push(id);
+  });
+  let urlMap = {};
+  if (fileIds.length) {
+    try {
+      const tr = await cloud.getTempFileURL({ fileList: [...new Set(fileIds)] });
+      (tr.fileList || []).forEach((f) => {
+        if (f.fileID && f.tempFileURL) urlMap[f.fileID] = f.tempFileURL;
+      });
+    } catch (e) {
+      urlMap = {};
+    }
+  }
+
+  const list = rows.map((row) => {
+    const files = row.files || {};
+    const previewFileID =
+      String(row.previewFileID || '').trim() ||
+      String(files.png || files.jpg || files.jpeg || files.webp || files.gif || '').trim();
+    const meta = row.meta && typeof row.meta === 'object' ? row.meta : {};
+    let costPoints = 2;
+    if (row.costPoints != null && row.costPoints !== '') {
+      const n = Number(row.costPoints);
+      if (Number.isFinite(n) && n >= 0) costPoints = Math.floor(n);
+    } else if (row.costs && typeof row.costs === 'object') {
+      const anim = Number(row.costs.anim);
+      const stil = Number(row.costs.static);
+      if (Number.isFinite(anim) && Number.isFinite(stil)) {
+        costPoints = Math.floor(Math.min(anim, stil));
+      } else if (Number.isFinite(anim)) costPoints = Math.floor(anim);
+      else if (Number.isFinite(stil)) costPoints = Math.floor(stil);
+    }
+    return {
+      _id: row._id,
+      name: row.name || '',
+      meaning: String(meta.caption || row.name || '').trim(),
+      previewUrl: urlMap[previewFileID] || row.previewUrl || '',
+      previewFileID,
+      status: row.status || 'published',
+      sort: Number(row.sort) || 0,
+      costPoints,
+      isFree: costPoints <= 0,
+      costText: costPoints <= 0 ? '免费' : `${costPoints} 积分`,
+    };
+  });
+
+  let source = null;
+  try {
+    const snap = await db.collection('lib_sources').doc(SOURCE_JINRI).get();
+    const s = snap.data || {};
+    const costs = presentSourceCosts(s.costs) || { anim: 2, static: 2 };
+    const isFree =
+      !!costs &&
+      Number.isFinite(costs.anim) &&
+      Number.isFinite(costs.static) &&
+      costs.anim <= 0 &&
+      costs.static <= 0;
+    source = {
+      id: SOURCE_JINRI,
+      title: s.title || '今日趣图',
+      itemCount: Number(s.itemCount) || total,
+      costs,
+      pricingMode: !presentSourceCosts(s.costs) ? 'default' : isFree ? 'free' : 'custom',
+      isFree,
+    };
+  } catch (e) {
+    source = {
+      id: SOURCE_JINRI,
+      title: '今日趣图',
+      itemCount: total,
+      costs: { anim: 2, static: 2 },
+      pricingMode: 'custom',
+      isFree: false,
+    };
+  }
+
+  return { list, total, page, pageSize, source };
+}
+
 async function refreshCounts(sourceId) {
   const itemsCount = await db
     .collection('lib_items')
@@ -1688,6 +1992,22 @@ exports.main = async (event = {}) => {
         event.costs,
       );
       return { ok: true, message: '素材库定价已保存', data };
+    }
+    if (action === 'ensureJinri' || action === 'ensureDaily') {
+      const data = await ensureJinriSource();
+      return { ok: true, data };
+    }
+    if (action === 'listDailyItems') {
+      const data = await listDailyItemsAdmin(event);
+      return { ok: true, data };
+    }
+    if (action === 'updateItem') {
+      const data = await updateItem(event);
+      return { ok: true, data };
+    }
+    if (action === 'deleteItem') {
+      const data = await deleteItem(event);
+      return { ok: true, message: '已删除', data };
     }
     if (action === 'upsertGroups') {
       if (!sourceId) return { ok: false, code: 'BAD_PARAM', message: '缺少 sourceId' };

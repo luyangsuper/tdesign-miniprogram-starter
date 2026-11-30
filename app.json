@@ -19,7 +19,8 @@
         "ai/index",
         "lottery/index",
         "dashboard/index",
-        "pack-mood/index"
+        "pack-mood/index",
+        "daily/index"
       ]
     },
     {

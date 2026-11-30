@@ -1,0 +1,142 @@
+<page-meta page-style="{{themeStyle}}" />
+<view class="daily-admin" style="{{themeStyle}}">
+  <view class="daily-admin__tip">每张图单独设积分（0=免费）；默认 2 积分。</view>
+
+  <view class="daily-admin__toolbar">
+    <t-search
+      value="{{keyword}}"
+      shape="round"
+      placeholder="搜索含义"
+      clearable
+      bind:change="onSearchChange"
+      bind:submit="onSearchSubmit"
+      bind:clear="onSearchClear"
+    />
+    <t-button
+      theme="primary"
+      size="medium"
+      content="上传"
+      icon="upload"
+      bind:tap="onPickUpload"
+      disabled="{{uploading}}"
+    />
+  </view>
+
+  <view wx:if="{{uploading}}" class="daily-admin__progress">
+    <text>上传中 {{uploadDone}}/{{uploadTotal}}</text>
+  </view>
+
+  <view wx:if="{{loading && !list.length}}" class="daily-admin__loading">
+    <fun-loading />
+  </view>
+
+  <view wx:elif="{{!loading && !list.length}}" class="daily-admin__empty-wrap">
+    <t-empty description="还没有今日趣图，点右上角上传" />
+  </view>
+
+  <view wx:else class="daily-admin__list">
+    <view
+      wx:for="{{list}}"
+      wx:key="_id"
+      class="daily-admin__card"
+    >
+      <view class="daily-admin__thumb">
+        <smart-image
+          src="{{item.previewUrl}}"
+          file-id="{{item.previewFileID}}"
+          mode="aspectFill"
+          shape="round"
+          lazy
+          radius="16rpx"
+          transparent
+        />
+      </view>
+
+      <view class="daily-admin__body">
+        <view class="daily-admin__name-row">
+          <text class="daily-admin__name">{{item.meaning || item.name || '未命名'}}</text>
+          <text wx:if="{{item.isFree}}" class="daily-admin__free-chip">免费</text>
+        </view>
+
+        <view class="daily-admin__cost-bar">
+          <text class="daily-admin__cost-label">积分</text>
+          <view class="daily-admin__cost-field">
+            <t-input
+              t-class="daily-admin__cost-input"
+              type="number"
+              borderless
+              align="center"
+              value="{{item.costDraft}}"
+              data-id="{{item._id}}"
+              data-index="{{index}}"
+              bind:change="onCostDraft"
+              bind:blur="onCostBlur"
+            />
+          </view>
+          <view
+            class="daily-admin__free-toggle {{item.isFree ? 'daily-admin__free-toggle--on' : ''}}"
+            data-id="{{item._id}}"
+            data-index="{{index}}"
+            bindtap="onToggleFree"
+            hover-class="daily-admin__free-toggle--press"
+            hover-start-time="20"
+            hover-stay-time="80"
+          >免费</view>
+        </view>
+
+        <view class="daily-admin__actions">
+          <t-button
+            t-class="daily-admin__action-btn"
+            theme="default"
+            variant="outline"
+            size="small"
+            block
+            content="改含义"
+            data-id="{{item._id}}"
+            data-meaning="{{item.meaning}}"
+            bind:tap="onEditMeaning"
+          />
+          <t-button
+            t-class="daily-admin__action-btn"
+            theme="danger"
+            variant="outline"
+            size="small"
+            block
+            content="删除"
+            data-id="{{item._id}}"
+            bind:tap="onDelete"
+          />
+        </view>
+      </view>
+    </view>
+  </view>
+
+  <view wx:if="{{hasMore}}" class="daily-admin__more">
+    <t-button
+      theme="default"
+      variant="outline"
+      size="medium"
+      content="{{loadingMore ? '加载中…' : '加载更多'}}"
+      disabled="{{loadingMore}}"
+      bind:tap="loadMore"
+    />
+  </view>
+
+  <t-dialog
+    visible="{{editVisible}}"
+    title="编辑含义"
+    confirm-btn="保存"
+    cancel-btn="取消"
+    bind:confirm="confirmEdit"
+    bind:cancel="closeEdit"
+  >
+    <view slot="content" class="daily-admin__dialog-body">
+      <t-input
+        placeholder="含义（可空）"
+        value="{{editMeaning}}"
+        maxlength="{{80}}"
+        bind:change="onEditMeaningChange"
+      />
+    </view>
+  </t-dialog>
+</view>

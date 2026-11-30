@@ -194,44 +194,94 @@
               >松手刷新</view>
             </view>
             <view id="homeScrollerTop" class="home__scroller-anchor" />
+            <!-- 入口卡统一间距：与下方合集 rowGap 一致 -->
             <view
               wx:if="{{!selectMode}}"
-              class="home__lib-banner"
-              catchtap="goLibrary"
-              hover-class="home__lib-banner--press"
-              hover-start-time="20"
-              hover-stay-time="80"
+              class="home__entry-stack"
+              style="gap: {{rowGap}}px; margin-bottom: {{rowGap}}px;"
             >
-              <view class="home__lib-banner-main">
-                <view class="home__lib-banner-head">
-                  <text class="home__lib-banner-title">发现更多有趣素材</text>
-                  <t-tag size="small" variant="light" theme="danger">NEW</t-tag>
+              <view
+                class="home__lib-banner"
+                catchtap="goLibrary"
+                hover-class="home__lib-banner--press"
+                hover-start-time="20"
+                hover-stay-time="80"
+              >
+                <view class="home__lib-banner-main">
+                  <view class="home__lib-banner-head">
+                    <text class="home__lib-banner-title">发现更多有趣素材</text>
+                    <t-tag size="small" variant="light" theme="danger">NEW</t-tag>
+                  </view>
+                  <text class="home__lib-banner-desc">表情 · 梗图 · 动图 · 静图</text>
+                  <view class="home__lib-banner-cta">
+                    <text>进入素材库</text>
+                    <text class="cta-arrow">→</text>
+                  </view>
                 </view>
-                <text class="home__lib-banner-desc">表情 · 梗图 · 动图 · 静图</text>
-                <view class="home__lib-banner-cta">
-                  <text>进入素材库</text>
-                  <text class="cta-arrow">→</text>
+                <view
+                  wx:if="{{libBannerThumbs.length}}"
+                  class="home__lib-banner-thumbs"
+                  aria-hidden="true"
+                >
+                  <view
+                    wx:for="{{libBannerThumbs}}"
+                    wx:key="url"
+                    class="home__lib-banner-thumb"
+                  >
+                    <smart-image
+                      src="{{item.url}}"
+                      file-id="{{item.fileId}}"
+                      mode="aspectFill"
+                      shape="round"
+                      lazy
+                      radius="16rpx"
+                      transparent
+                    />
+                  </view>
                 </view>
               </view>
+
+              <!-- 仅上海时区「今天」有上新时展示；点进全部趣图 -->
               <view
-                wx:if="{{libBannerThumbs.length}}"
-                class="home__lib-banner-thumbs"
-                aria-hidden="true"
+                wx:if="{{dailyFeedList.length}}"
+                class="home__daily"
+                catchtap="goDailyAll"
+                hover-class="home__daily--press"
+                hover-start-time="20"
+                hover-stay-time="80"
               >
-                <view
-                  wx:for="{{libBannerThumbs}}"
-                  wx:key="url"
-                  class="home__lib-banner-thumb"
-                >
-                  <smart-image
-                    src="{{item.url}}"
-                    file-id="{{item.fileId}}"
-                    mode="aspectFill"
-                    shape="round"
-                    lazy
-                    radius="16rpx"
-                    transparent
-                  />
+                <view class="home__daily-main">
+                  <view class="home__daily-head">
+                    <text class="home__daily-title">今日趣图</text>
+                    <text class="home__daily-badge">精选</text>
+                  </view>
+                  <text class="home__daily-desc">{{dailyFeedDesc}}</text>
+                  <view class="home__daily-cta">
+                    <text>查看全部</text>
+                    <text class="home__daily-cta-arrow">→</text>
+                  </view>
+                </view>
+                <view class="home__daily-thumbs">
+                  <view
+                    wx:for="{{dailyFeedList}}"
+                    wx:key="_id"
+                    class="home__daily-thumb"
+                    data-id="{{item._id}}"
+                    catchtap="onDailyTap"
+                    hover-class="home__daily-thumb--press"
+                    hover-start-time="20"
+                    hover-stay-time="80"
+                  >
+                    <smart-image
+                      src="{{item.previewUrl}}"
+                      file-id="{{item.previewFileID}}"
+                      mode="aspectFill"
+                      shape="round"
+                      lazy
+                      radius="16rpx"
+                      transparent
+                    />
+                  </view>
                 </view>
               </view>
             </view>

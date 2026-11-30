@@ -79,6 +79,7 @@ import {
   getNativeMyPageAdUnitId,
   shouldShowNativeAds,
 } from '~/utils/nativeAd';
+import { applyLibraryAdSaveFromSettings } from '~/utils/libraryAdSave';
 import { showPointsReward } from '~/utils/pointsReward';
 import {
   fetchFeedbackNotifyStatus,
@@ -2154,6 +2155,7 @@ Page({
       if (res && res.libraryGridAdEvery != null) {
         applyLibraryGridAdEveryFromSettings(res);
       }
+      applyLibraryAdSaveFromSettings(res || {});
       applyDownloadCostsFromSettings(res || {});
       applyBeadCostsFromSettings(res || {});
       applyImageToolCostsFromSettings(res || {});
@@ -2942,6 +2944,11 @@ Page({
   goUpload() {
     if (!resolveIsAdmin()) return;
     wx.navigateTo({ url: '/pages/admin/upload/index' });
+  },
+
+  goDailyAdmin() {
+    if (!resolveIsAdmin()) return;
+    wx.navigateTo({ url: '/pages/admin/daily/index' });
   },
 
   goDrafts() {

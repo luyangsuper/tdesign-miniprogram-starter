@@ -191,6 +191,8 @@ exports.main = async (event = {}) => {
           saveAdRewardDailyMax: event.saveAdRewardDailyMax,
           homeFeedAdEvery: event.homeFeedAdEvery,
           libraryGridAdEvery: event.libraryGridAdEvery,
+          libraryAdSaveDailyMax: event.libraryAdSaveDailyMax,
+          libraryAdSavePointsPerAd: event.libraryAdSavePointsPerAd,
           costStatic: event.costStatic,
           costAnim: event.costAnim,
           costWallpaper: event.costWallpaper,

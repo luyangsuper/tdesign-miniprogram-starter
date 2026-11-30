@@ -67,13 +67,14 @@ function saveLocalImageToAlbum(filePath) {
  * - 用户可改选 WebP / PNG 等原格式
  * gif/webp/png → 相册；lottie/svg → 返回 url 供复制。
  *
- * @param {{ itemId: string, format?: string, item?: object, onEntitlement?: Function, skipAuth?: boolean }} opts
+ * @param {{ itemId: string, format?: string, item?: object, onEntitlement?: Function, skipAuth?: boolean, payVia?: 'ad'|'points'|'free'|'admin' }} opts
  */
 export async function downloadLibraryItem(opts = {}) {
   const itemId = String(opts.itemId || '').trim();
   const uiFormat = normalizeLibFormat(opts.format || 'gif');
   const item = opts.item || null;
   const onEntitlement = opts.onEntitlement;
+  const payVia = String(opts.payVia || '').trim().toLowerCase();
 
   if (!itemId) throw new Error('参数错误');
 
@@ -95,6 +96,7 @@ export async function downloadLibraryItem(opts = {}) {
     format: billFormat,
     convertToGif: !!convertToGif,
     ...(color ? { color } : {}),
+    ...(payVia ? { payVia } : {}),
   });
 
   const data = res.data || {};

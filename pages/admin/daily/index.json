@@ -1,0 +1,16 @@
+{
+  "navigationBarTitleText": "今日趣图",
+  "navigationStyle": "default",
+  "styleIsolation": "shared",
+  "usingComponents": {
+    "t-input": "tdesign-miniprogram/input/input",
+    "t-button": "tdesign-miniprogram/button/button",
+    "t-search": "tdesign-miniprogram/search/search",
+    "t-dialog": "tdesign-miniprogram/dialog/dialog",
+    "t-loading": "tdesign-miniprogram/loading/loading",
+    "t-empty": "tdesign-miniprogram/empty/empty",
+    "smart-image": "/components/smart-image/index",
+    "kubai-icon": "/components/kubai-icon/index",
+    "fun-loading": "/components/fun-loading/index"
+  }
+}

@@ -10,6 +10,8 @@ const SOURCE_ANIMATE = 'animatemojis';
 const SOURCE_FLUENT = 'fluent-emoji';
 const SOURCE_COMMUNITY = 'animatemojis-community';
 const SOURCE_MEME = 'meme-api';
+/** 今日趣图：首页横滑专用源，素材库 Hub 默认隐藏 */
+const SOURCE_JINRI = 'jinri';
 
 /** 使用 Unicode 官方分组的源；meme-api 分组由导入脚本写入 */
 const EMOJI_GROUP_SOURCE_IDS = new Set([
@@ -91,6 +93,16 @@ const SOURCE_SEEDS = [
     formatsDefault: ['gif'],
     sort: 60,
     costs: { anim: 4, static: 4 },
+  },
+  {
+    id: SOURCE_JINRI,
+    title: '今日趣图',
+    subtitle: '分享',
+    desc: '单张或一组图/GIF，可选含义；首页横滑入口',
+    formatsDefault: ['gif', 'png', 'webp', 'jpg'],
+    sort: 5,
+    costs: { anim: 2, static: 2 },
+    hubHidden: true,
   },
 ];
 
@@ -187,6 +199,9 @@ async function ensureLibSources(opts = false) {
         ) {
           patch.costs = seed.costs;
         }
+        if (seed.hubHidden === true && row.hubHidden !== true) {
+          patch.hubHidden = true;
+        }
         if (Object.keys(patch).length) {
           patch.updatedAt = db.serverDate();
           // eslint-disable-next-line no-await-in-loop
@@ -222,6 +237,9 @@ async function ensureLibSources(opts = false) {
         };
         if (seed.costs && typeof seed.costs === 'object') {
           seedData.costs = seed.costs;
+        }
+        if (seed.hubHidden === true) {
+          seedData.hubHidden = true;
         }
         // eslint-disable-next-line no-await-in-loop
         await ref.set({
@@ -325,6 +343,49 @@ async function sampleSourcePreviewRefs(sourceId, limit = 4) {
   return refs;
 }
 
+function mapSourcePublic(s) {
+  return {
+    id: s.id || s._id,
+    title: s.title || '',
+    subtitle: s.subtitle || '',
+    desc: s.desc || '',
+    uiTemplate: s.uiTemplate || 'generic_grid',
+    formatsDefault: Array.isArray(s.formatsDefault) ? s.formatsDefault : [],
+    itemCount: Number(s.itemCount) || 0,
+    groupCount: Number(s.groupCount) || 0,
+    coverFileID: s.coverFileID || '',
+    previewFileIDs: Array.isArray(s.previewFileIDs)
+      ? s.previewFileIDs.map((x) => String(x || '').trim()).filter(Boolean)
+      : [],
+    sort: Number(s.sort) || 0,
+    hubHidden: s.hubHidden === true,
+    costs:
+      s.costs && typeof s.costs === 'object'
+        ? {
+            anim: Number(s.costs.anim),
+            static: Number(s.costs.static),
+          }
+        : null,
+  };
+}
+
+/** 单源详情（含 hubHidden，供今日趣图源页） */
+async function getSource(event = {}) {
+  const id = String(event.sourceId || event.id || '').trim();
+  if (!id) return { source: null };
+  await ensureLibSources();
+  let row = null;
+  try {
+    const snap = await db.collection('lib_sources').doc(id).get();
+    row = snap.data || null;
+  } catch (e) {
+    row = null;
+  }
+  if (!row) return { source: null };
+  if (row.status === 'draft' || row.enabled === false) return { source: null };
+  return { source: mapSourcePublic({ ...row, id: row.id || row._id || id }) };
+}
+
 async function listSources() {
   // 有数据时跳过 seed，首屏少几十次 DB
   let res;
@@ -349,28 +410,9 @@ async function listSources() {
   } else {
     _seededAt = Date.now();
   }
-  const list = (res.data || []).map((s) => ({
-    id: s.id || s._id,
-    title: s.title || '',
-    subtitle: s.subtitle || '',
-    desc: s.desc || '',
-    uiTemplate: s.uiTemplate || 'generic_grid',
-    formatsDefault: Array.isArray(s.formatsDefault) ? s.formatsDefault : [],
-    itemCount: Number(s.itemCount) || 0,
-    groupCount: Number(s.groupCount) || 0,
-    coverFileID: s.coverFileID || '',
-    previewFileIDs: Array.isArray(s.previewFileIDs)
-      ? s.previewFileIDs.map((x) => String(x || '').trim()).filter(Boolean)
-      : [],
-    sort: Number(s.sort) || 0,
-    costs:
-      s.costs && typeof s.costs === 'object'
-        ? {
-            anim: Number(s.costs.anim),
-            static: Number(s.costs.static),
-          }
-        : null,
-  }));
+  const list = (res.data || [])
+    .filter((s) => s && s.hubHidden !== true && String(s.id || s._id) !== SOURCE_JINRI)
+    .map((s) => mapSourcePublic(s));
 
   // 缺预览时从该源素材抽 4 张，并尽量回写 lib_sources 供下次直出
   const sampledHttpBySource = Object.create(null);
@@ -599,12 +641,14 @@ async function listItems(event) {
     }
   }
 
+  // 今日趣图按新→旧；其它目录保持 sort 升序
+  const sortDir = sourceId === SOURCE_JINRI ? 'desc' : 'asc';
   let rows = [];
   try {
     const res = await db
       .collection('lib_items')
       .where(where)
-      .orderBy('sort', 'asc')
+      .orderBy('sort', sortDir)
       .skip(skip)
       .limit(pageSize)
       .get();
@@ -614,6 +658,11 @@ async function listItems(event) {
     try {
       const res = await db.collection('lib_items').where(where).skip(skip).limit(pageSize).get();
       rows = res.data || [];
+      if (sourceId === SOURCE_JINRI) {
+        rows = rows
+          .slice()
+          .sort((a, b) => (Number(b.sort) || 0) - (Number(a.sort) || 0));
+      }
     } catch (e2) {
       console.warn('[listLibrary] listItems', e2.message || e2);
       rows = [];
@@ -632,7 +681,7 @@ async function listItems(event) {
     const filesRaw = row.files || {};
     const files = {};
     const fileUrls = {};
-    ['gif', 'webp', 'lottie', 'png', 'svg'].forEach((f) => {
+    ['gif', 'webp', 'lottie', 'png', 'jpg', 'jpeg', 'svg'].forEach((f) => {
       const ref = String(filesRaw[f] || '').trim();
       if (!ref) return;
       files[f] = ref;
@@ -655,6 +704,9 @@ async function listItems(event) {
     } else if (previewUrl && previewRef && files.gif === previewRef) {
       fileUrls.gif = previewUrl;
     }
+    const costPoints = presentItemCostPoints(row);
+    const previewFileID =
+      previewRef && !isHttpUrl(previewRef) ? String(previewRef) : '';
     return {
       _id: row._id,
       sourceId: row.sourceId,
@@ -667,8 +719,11 @@ async function listItems(event) {
       files,
       fileUrls,
       previewUrl,
+      previewFileID,
       meta: row.meta || {},
       downloadCount: Number(row.downloadCount) || 0,
+      costPoints,
+      isFree: costPoints != null && costPoints <= 0,
     };
   });
 
@@ -683,11 +738,30 @@ async function listItems(event) {
   };
 }
 
+/** 单条定价：优先 costPoints；否则取 costs.anim/static 中有效值 */
+function presentItemCostPoints(row) {
+  if (!row) return null;
+  if (row.costPoints != null && row.costPoints !== '') {
+    const n = Number(row.costPoints);
+    if (Number.isFinite(n) && n >= 0) return Math.min(999, Math.floor(n));
+  }
+  if (row.costs && typeof row.costs === 'object') {
+    const anim = Number(row.costs.anim);
+    const stil = Number(row.costs.static);
+    if (Number.isFinite(anim) && Number.isFinite(stil)) {
+      return Math.min(999, Math.floor(Math.min(anim, stil)));
+    }
+    if (Number.isFinite(anim) && anim >= 0) return Math.min(999, Math.floor(anim));
+    if (Number.isFinite(stil) && stil >= 0) return Math.min(999, Math.floor(stil));
+  }
+  return null;
+}
+
 function mapItemRow(row, urlMap = {}) {
   const filesRaw = row.files || {};
   const files = {};
   const fileUrls = {};
-  ['gif', 'webp', 'lottie', 'png', 'svg'].forEach((f) => {
+  ['gif', 'webp', 'lottie', 'png', 'jpg', 'jpeg', 'svg'].forEach((f) => {
     const ref = String(filesRaw[f] || '').trim();
     if (!ref) return;
     files[f] = ref;
@@ -700,8 +774,15 @@ function mapItemRow(row, urlMap = {}) {
   else if (previewRef) previewUrl = urlMap[previewRef] || '';
   if (!previewUrl) {
     previewUrl =
-      fileUrls.png || fileUrls.webp || fileUrls.gif || fileUrls.lottie || '';
+      fileUrls.png ||
+      fileUrls.jpg ||
+      fileUrls.jpeg ||
+      fileUrls.webp ||
+      fileUrls.gif ||
+      fileUrls.lottie ||
+      '';
   }
+  const costPoints = presentItemCostPoints(row);
   return {
     _id: row._id,
     sourceId: row.sourceId || '',
@@ -717,7 +798,137 @@ function mapItemRow(row, urlMap = {}) {
     previewFileID: previewRef && !isHttpUrl(previewRef) ? previewRef : '',
     meta: row.meta || {},
     downloadCount: Number(row.downloadCount) || 0,
+    costPoints,
+    isFree: costPoints != null && costPoints <= 0,
   };
+}
+
+function normalizeSourceCosts(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  const anim = Number(raw.anim);
+  const staticCost = Number(raw.static);
+  if (!Number.isFinite(anim) && !Number.isFinite(staticCost)) return null;
+  return {
+    anim: Number.isFinite(anim) ? anim : 0,
+    static: Number.isFinite(staticCost) ? staticCost : 0,
+  };
+}
+
+function isSourceFree(costs) {
+  return (
+    !!costs &&
+    Number.isFinite(costs.anim) &&
+    Number.isFinite(costs.static) &&
+    costs.anim <= 0 &&
+    costs.static <= 0
+  );
+}
+
+/** Asia/Shanghai 的 YYYY-MM-DD（首页「今日」维度） */
+function shanghaiYmd(ms) {
+  const t = Number(ms);
+  if (!Number.isFinite(t) || t <= 0) return '';
+  try {
+    return new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Asia/Shanghai',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).format(new Date(t));
+  } catch (e) {
+    const d = new Date(t + 8 * 60 * 60 * 1000);
+    const y = d.getUTCFullYear();
+    const m = String(d.getUTCMonth() + 1).padStart(2, '0');
+    const day = String(d.getUTCDate()).padStart(2, '0');
+    return `${y}-${m}-${day}`;
+  }
+}
+
+function itemCreatedMs(row) {
+  if (!row) return 0;
+  const c = row.createdAt;
+  if (typeof c === 'number' && Number.isFinite(c)) return c;
+  if (c && typeof c.getTime === 'function') {
+    const t = c.getTime();
+    return Number.isFinite(t) ? t : 0;
+  }
+  if (c && typeof c === 'object') {
+    if (c.$date != null) {
+      const t = new Date(c.$date).getTime();
+      return Number.isFinite(t) ? t : 0;
+    }
+  }
+  const s = Number(row.sort);
+  return Number.isFinite(s) && s > 0 ? s : 0;
+}
+
+/** 首页「今日趣图」：仅上海时区当天上新；无则空列表（首页不展示入口） */
+async function dailyFeed(event = {}) {
+  await ensureLibSources();
+  const limit = Math.min(16, Math.max(1, Math.floor(Number(event.limit) || 3)));
+  const todayYmd = shanghaiYmd(Date.now());
+
+  let sourceRow = null;
+  try {
+    const snap = await db.collection('lib_sources').doc(SOURCE_JINRI).get();
+    sourceRow = snap.data || null;
+  } catch (e) {
+    sourceRow = null;
+  }
+  const costs =
+    normalizeSourceCosts(sourceRow && sourceRow.costs) ||
+    normalizeSourceCosts({ anim: 2, static: 2 });
+  const isFree = isSourceFree(costs);
+  const source = {
+    id: SOURCE_JINRI,
+    title: '今日趣图',
+    archiveTitle: '全部趣图',
+    costs,
+    isFree,
+    itemCount: Number((sourceRow && sourceRow.itemCount) || 0),
+    todayCount: 0,
+  };
+
+  const where = { sourceId: SOURCE_JINRI, status: 'published' };
+  // 多取一些再按「今日」过滤（跨天边界用 createdAt / sort）
+  const fetchLimit = Math.min(80, Math.max(24, limit * 12));
+  let rows = [];
+  try {
+    const res = await db
+      .collection('lib_items')
+      .where(where)
+      .orderBy('sort', 'desc')
+      .limit(fetchLimit)
+      .get();
+    rows = res.data || [];
+  } catch (e) {
+    try {
+      const res = await db.collection('lib_items').where(where).limit(fetchLimit).get();
+      rows = (res.data || [])
+        .slice()
+        .sort((a, b) => (Number(b.sort) || 0) - (Number(a.sort) || 0));
+    } catch (e2) {
+      console.warn('[listLibrary] dailyFeed', e2.message || e2);
+      rows = [];
+    }
+  }
+
+  const todayRows = rows.filter((row) => {
+    const ms = itemCreatedMs(row);
+    return ms > 0 && shanghaiYmd(ms) === todayYmd;
+  });
+  source.todayCount = todayRows.length;
+  const sliced = todayRows.slice(0, limit);
+
+  const previewIds = [];
+  sliced.forEach((row) => {
+    const ref = pickListThumbRef(row);
+    if (ref && !isHttpUrl(ref)) previewIds.push(ref);
+  });
+  const urlMap = await resolveTempUrls(cloud, [...new Set(previewIds)]);
+  const list = sliced.map((row) => mapItemRow(row, urlMap));
+
+  return { source, list, todayYmd };
 }
 
 /**
@@ -822,6 +1033,10 @@ exports.main = async (event = {}) => {
       const list = await listSources();
       return { ok: true, data: { list } };
     }
+    if (action === 'source') {
+      const data = await getSource(event);
+      return { ok: true, data };
+    }
     if (action === 'groups') {
       const list = await listGroups(event);
       return { ok: true, data: { list } };
@@ -847,8 +1062,12 @@ exports.main = async (event = {}) => {
       const data = await randomPreviews(event);
       return { ok: true, data };
     }
+    if (action === 'dailyFeed') {
+      const data = await dailyFeed(event);
+      return { ok: true, data };
+    }
     if (action === 'ensureSeed') {
-      await ensureLibSources();
+      await ensureLibSources({ force: true });
       return { ok: true, data: { seeded: true } };
     }
     return { ok: false, code: 'BAD_ACTION', message: '未知操作' };

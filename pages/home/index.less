@@ -1148,9 +1148,17 @@
     overflow: hidden;
   }
 
+  /* 发现素材 / 今日趣图：间距由 entry-stack 的 gap 统一（= 合集 rowGap） */
+  &__entry-stack {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    box-sizing: border-box;
+  }
+
   /* 素材库入口横条：左文案 + 右三张随机素材小图 */
   &__lib-banner {
-    margin: 8rpx 0 12rpx;
+    margin: 0;
     padding: 18rpx 20rpx;
     border-radius: 16rpx;
     background: var(--td-bg-color-container);
@@ -1224,16 +1232,141 @@
   &__lib-banner-cta {
     display: inline-flex;
     align-items: center;
+    gap: 4rpx;
+    font-size: 24rpx;
+    font-weight: 600;
+    line-height: 1.25;
+    color: var(--td-brand-color);
+
+    .cta-arrow {
+      display: inline-block;
+      animation: home-cta-arrow 1.4s ease-in-out infinite;
+    }
+  }
+
+  /* 今日趣图：与发现素材同高 · 左文案右三图 */
+  &__daily {
+    margin: 0;
+    padding: 18rpx 20rpx;
+    border-radius: 16rpx;
+    background: var(--td-bg-color-container);
+    box-shadow: 0 4rpx 16rpx rgba(15, 23, 42, 0.04);
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    gap: 16rpx;
+    transition:
+      opacity 0.15s ease,
+      transform 0.15s ease;
+  }
+
+  &__daily--press {
+    opacity: 0.88;
+    transform: scale(0.985);
+  }
+
+  &__daily-main {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 8rpx;
+    box-sizing: border-box;
+  }
+
+  &__daily-head {
+    display: flex;
+    align-items: center;
+    gap: 8rpx;
+    flex-wrap: nowrap;
+    min-height: 0;
+  }
+
+  &__daily-title {
+    font-size: 28rpx;
+    font-weight: 650;
+    line-height: 1.25;
+    color: var(--td-text-color-primary);
+  }
+
+  &__daily-badge {
+    flex-shrink: 0;
+    padding: 0 10rpx;
+    height: 32rpx;
+    line-height: 32rpx;
+    border-radius: 8rpx;
+    font-size: 20rpx;
+    font-weight: 600;
+    color: #3cb772;
+    background: rgba(60, 183, 114, 0.14);
+  }
+
+  &__daily-desc {
+    font-size: 22rpx;
+    line-height: 1.35;
+    color: var(--td-text-color-secondary);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  &__daily-cta {
+    display: inline-flex;
+    align-items: center;
+    gap: 4rpx;
     font-size: 24rpx;
     font-weight: 600;
     line-height: 1.25;
     color: var(--td-brand-color);
   }
 
-  /* 首页搜索 · 素材库命中条 */
+  &__daily-cta-arrow {
+    display: inline-block;
+    animation: home-cta-arrow 1.4s ease-in-out infinite;
+  }
+
+  &__daily-thumbs {
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    gap: 8rpx;
+  }
+
+  &__daily-thumb {
+    position: relative;
+    width: 96rpx;
+    height: 96rpx;
+    border-radius: 16rpx;
+    overflow: hidden;
+    background: var(--td-bg-color-secondarycontainer);
+    transition:
+      opacity 0.15s ease,
+      transform 0.15s ease;
+
+    .smart-img,
+    smart-image {
+      position: absolute !important;
+      inset: 0 !important;
+      width: 100% !important;
+      height: 100% !important;
+      display: block !important;
+    }
+
+    &--ph {
+      background: var(--td-bg-color-secondarycontainer);
+      opacity: 0.55;
+    }
+
+    &--press {
+      opacity: 0.88;
+      transform: scale(0.94);
+    }
+  }
+
+  /* 首页搜索 · 素材库命中条（与入口栈同间距） */
   &__lib-hits {
-    margin: 0 0 16rpx;
-    padding: 16rpx 0 8rpx;
+    margin: 0 0 6px;
+    padding: 0;
     box-sizing: border-box;
   }
 
@@ -1531,6 +1664,16 @@
   50% {
     transform: translateX(6rpx);
     opacity: 1;
+  }
+}
+
+@keyframes home-cta-arrow {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  50% {
+    transform: translateX(8rpx);
   }
 }
 

@@ -163,6 +163,40 @@
         />
       </view>
     </view>
+    <view class="admin-points__card">
+      <view class="admin-points__row">
+        <view class="admin-points__meta">
+          <view class="admin-points__label">素材库广告直存每日上限</view>
+          <view class="admin-points__hint">每用户每天可「看广告直接保存」次数（含趣图）· 建议 20～40 · 0 关闭广告直存</view>
+        </view>
+        <t-input
+          class="admin-points__field admin-points__field--num"
+          type="number"
+          borderless
+          align="right"
+          suffix="次"
+          value="{{libraryAdSaveDailyMax}}"
+          bind:change="onLibraryAdSaveDailyMaxChange"
+        />
+      </view>
+    </view>
+    <view class="admin-points__card">
+      <view class="admin-points__row">
+        <view class="admin-points__meta">
+          <view class="admin-points__label">广告直存·每条抵积分</view>
+          <view class="admin-points__hint">按标价向上取整：默认 2，则 4 积分需连看 2 条 · 最少 1</view>
+        </view>
+        <t-input
+          class="admin-points__field admin-points__field--num"
+          type="number"
+          borderless
+          align="right"
+          suffix="分/条"
+          value="{{libraryAdSavePointsPerAd}}"
+          bind:change="onLibraryAdSavePointsPerAdChange"
+        />
+      </view>
+    </view>
 
     <view class="admin-points__section">保存单价</view>
     <view class="admin-points__tip admin-points__tip--inline">

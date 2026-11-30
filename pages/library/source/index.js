@@ -19,13 +19,16 @@ import {
   libraryUnitCostForItem,
   shareLibraryItemToFriend,
 } from '../utils/libraryDownload';
+import { setCachedEntitlement } from '~/utils/entitlement';
 import {
-  canAttemptDownload,
-  getCachedEntitlement,
-  setCachedEntitlement,
-  spendablePoints,
-} from '~/utils/entitlement';
-import { promptSaveAdForPoints } from '~/utils/adReward';
+  isLibraryAdSaveReady,
+  unlockLibrarySaveByAd,
+  unlockLibrarySaveByPoints,
+} from '../utils/libraryGate';
+import {
+  applyLibraryAdSaveFromSettings,
+  libraryAdSaveBtnText,
+} from '~/utils/libraryAdSave';
 import {
   getLibraryGridAdEvery,
   getNativeLibraryGridAdUnitId,
@@ -60,6 +63,8 @@ const SOURCE_TITLE_HINT = {
   'sticker-ext': '精选聊天表情',
   chinesebqb: '中文表情包博物馆',
   particlefx: '粒子特效素材',
+  /** 全部列表顶栏：与首页「今日趣图」入口区分 */
+  jinri: '全部趣图',
 };
 
 const COLOR_LABEL_ZH = {
@@ -133,6 +138,8 @@ Page({
     sourceId: LIB_SOURCE_ANIMATEMOJIS,
     sourceTitle: '动态表情',
     sourceCount: 0,
+    sourceIsFree: false,
+    hideGroups: false,
     allTagText: '全部',
     keyword: '',
     groupKey: '',
@@ -156,6 +163,9 @@ Page({
     formatTip: '将保存到相册',
     saveBtnText: '保存到相册',
     canShareGif: false,
+    /** 付费时是否展示「看广告保存」 */
+    canSaveByAd: false,
+    saveAdBtnText: '看广告保存',
     unitCost: 1,
     unitCostText: '1 积分',
     saving: false,
@@ -256,6 +266,8 @@ Page({
     }
     this.setData({
       sourceId,
+      hideGroups: sourceId === 'jinri',
+      sourceTitle: SOURCE_TITLE_HINT[sourceId] || '素材',
       // 必须用 navBarStyle（含 padding-top + 栏高），勿把整段 navHeight 写进 --td-navbar-height
       navBarStyle: nav.navBarStyle || '',
       themeStyle: getThemeStyle(),
@@ -322,10 +334,21 @@ Page({
     if (hint && !this.data.sourceTitle) {
       this.setData({ sourceTitle: hint });
     }
+    // 冷启动直达源页：同步广告折算配置（与首页/我的一致）
+    callFunction('userEntitlement', { action: 'get' })
+      .then((res) => {
+        if (res && res.entitlement) setCachedEntitlement(res.entitlement);
+        applyLibraryAdSaveFromSettings(res || {});
+      })
+      .catch(() => {});
     // 先拉源单价（免费源 costs=0），避免弹层误判成付费藏「发给好友」
     await this.loadSourceMeta();
     this.reloadItems();
-    this.loadGroups();
+    if (this.data.sourceId !== 'jinri') {
+      this.loadGroups();
+    } else {
+      this.setData({ groups: [], hideGroups: true });
+    }
     this.refreshMoodAdmin();
   },
 
@@ -526,6 +549,11 @@ Page({
 
   resolveUnitCost(format, item) {
     const active = item || this.data.activeItem;
+    // 今日趣图等：单条 costPoints 优先（含静图转 GIF，勿被固定 1 分覆盖）
+    if (active && active.costPoints != null && active.costPoints !== '') {
+      const n = Number(active.costPoints);
+      if (Number.isFinite(n) && n >= 0) return Math.floor(n);
+    }
     if (shouldConvertDownloadToGif(active, format)) {
       return CONVERT_TO_GIF_COST;
     }
@@ -545,21 +573,37 @@ Page({
 
   async loadSourceMeta() {
     try {
-      const res = await callFunction('listLibrary', { action: 'sources' });
-      const list = (res.data && res.data.list) || [];
-      const hit = list.find((s) => s.id === this.data.sourceId);
+      let hit = null;
+      // hubHidden 源（今日趣图）不在 sources 列表里，走单源接口
+      if (this.data.sourceId === 'jinri') {
+        const one = await callFunction('listLibrary', {
+          action: 'source',
+          sourceId: 'jinri',
+        });
+        hit = (one.data && one.data.source) || null;
+      } else {
+        const res = await callFunction('listLibrary', { action: 'sources' });
+        const list = (res.data && res.data.list) || [];
+        hit = list.find((s) => s.id === this.data.sourceId) || null;
+      }
       if (hit) {
         const presented = presentLibrarySource(hit);
         const sourceCount = Number(presented.itemCount) || 0;
         this._sourceCosts = presented.costs || hit.costs || null;
         const fmt = this.data.downloadFormat || 'gif';
         const unitCost = this.resolveUnitCost(fmt);
+        // jinri：首页叫「今日趣图」，全部列表顶栏用「全部趣图」
+        const sourceTitle =
+          this.data.sourceId === 'jinri'
+            ? SOURCE_TITLE_HINT.jinri
+            : presented.title ||
+              SOURCE_TITLE_HINT[this.data.sourceId] ||
+              '素材';
         const patch = {
-          sourceTitle:
-            presented.title ||
-            SOURCE_TITLE_HINT[this.data.sourceId] ||
-            '素材',
+          sourceTitle,
           sourceCount,
+          sourceIsFree: !!presented.isFree,
+          hideGroups: this.data.sourceId === 'jinri',
           allTagText: sourceCount > 0 ? `全部 ${sourceCount}` : '全部',
           unitCost,
           unitCostText: this.unitCostLabel(unitCost),
@@ -879,9 +923,13 @@ Page({
       unitCost,
       unitCostText: this.unitCostLabel(unitCost),
       formatTip: tip,
-      saveBtnText: album ? '保存到相册' : '复制下载链接',
+      saveBtnText: album
+        ? '保存到相册'
+        : '复制下载链接',
       // 仅免费 GIF 显示「发给好友」（收费走保存/看广告）
       canShareGif: key === 'gif' && unitCost <= 0,
+      canSaveByAd: unitCost > 0 && isLibraryAdSaveReady(),
+      saveAdBtnText: libraryAdSaveBtnText(unitCost),
       previewDisplayUrl: preview.url || '',
       previewFileID: /^cloud:\/\//.test(formatFileId) ? formatFileId : '',
       previewPlaceholder: preview.placeholder || '',
@@ -994,6 +1042,8 @@ Page({
 
   onPreviewVisibleChange(e) {
     const visible = !!(e.detail && e.detail.visible);
+    // 看广告前程序收起弹层：勿清空 activeItem
+    if (!visible && this._adGateHidingPreview) return;
     if (!visible) this.closePreview();
   },
 
@@ -1010,61 +1060,51 @@ Page({
     });
   },
 
-  /** 保存 / 发送前统一：积分够不够，不够引导看广告 */
-  async ensureLibraryPay(actionLabel) {
+  /** @returns {Promise<false | { payVia: string }>} */
+  async resolvePayVia(payVia) {
     const { activeItem, downloadFormat } = this.data;
     if (!activeItem) return false;
     const unitCost = this.resolveUnitCost(downloadFormat, activeItem);
-    if (unitCost <= 0) return true;
-    const convertGif = shouldConvertDownloadToGif(activeItem, downloadFormat);
-    let entitlement = getCachedEntitlement();
-    const enough = convertGif
-      ? spendablePoints(entitlement) >= unitCost
-      : canAttemptDownload(
-          entitlement,
-          libraryCostKeyForItem(activeItem, downloadFormat),
-        );
-    if (enough) return true;
-    const ad = await promptSaveAdForPoints({
-      need: unitCost,
-      unitCost,
-      count: 1,
-      actionLabel: actionLabel || (convertGif ? '转 GIF' : '使用素材'),
-      message: convertGif
-        ? `转 GIF 需 ${unitCost} 积分`
-        : `需 ${unitCost} 积分`,
-    });
-    if (ad && ad.action === 'go_my') {
-      wx.switchTab({ url: '/pages/my/index' });
+    if (unitCost <= 0) return { payVia: 'free' };
+
+    if (payVia === 'ad') {
+      const gate = await unlockLibrarySaveByAd(this, { cost: unitCost });
+      if (!gate || !gate.ok) return false;
+      return { payVia: gate.payVia || 'ad' };
+    }
+
+    const gate = await unlockLibrarySaveByPoints(unitCost, this);
+    if (!gate || !gate.ok) {
+      if (gate && gate.message === 'go_my') {
+        wx.switchTab({ url: '/pages/my/index' });
+      }
       return false;
     }
-    if (!ad || !ad.ok) return false;
-    entitlement = getCachedEntitlement();
-    if (spendablePoints(entitlement) < unitCost) {
-      wx.showToast({
-        title: `积分不足（需 ${unitCost}）`,
-        icon: 'none',
-      });
-      return false;
-    }
-    return true;
+    return { payVia: gate.payVia || 'points' };
   },
 
-  async onSave() {
+  async doSave(payViaHint) {
     const { activeItem, downloadFormat, selectedColor, saving } = this.data;
     if (!activeItem || saving) return;
-    const convertGif = shouldConvertDownloadToGif(activeItem, downloadFormat);
-    if (!(await this.ensureLibraryPay(convertGif ? '转 GIF 保存' : '保存素材'))) {
-      return;
-    }
-
+    // 先上锁，避免连点双扣 / 双下
     this.setData({ saving: true });
+    const itemSnap = activeItem;
+    const formatSnap = downloadFormat;
+    const colorSnap = selectedColor || '';
     try {
+      const pay = await this.resolvePayVia(payViaHint);
+      if (!pay) {
+        this.setData({ saving: false });
+        return;
+      }
+
       const result = await downloadLibraryItem({
-        itemId: activeItem._id,
-        format: downloadFormat,
-        color: selectedColor || '',
-        item: activeItem,
+        itemId: itemSnap._id,
+        format: formatSnap,
+        color: colorSnap,
+        item: itemSnap,
+        // 服务端会按 OPENID 判定 admin；客户端只传 ad/points/free
+        payVia: pay.payVia === 'admin' ? 'ad' : pay.payVia,
         onEntitlement: (ent) => setCachedEntitlement(ent),
       });
       if (result.mode === 'link') {
@@ -1077,7 +1117,16 @@ Page({
         });
         wx.showToast({ title: '链接已复制', icon: 'success' });
       } else {
-        wx.showToast({ title: '已保存到相册', icon: 'success' });
+        const via = pay.payVia;
+        wx.showToast({
+          title:
+            via === 'admin'
+              ? '已保存'
+              : via === 'ad'
+                ? '已保存（广告）'
+                : '已保存到相册',
+          icon: 'success',
+        });
       }
       this.closePreview();
     } catch (e) {
@@ -1086,9 +1135,22 @@ Page({
     }
   },
 
+  onSave() {
+    // 免费：直接保存；付费单按钮兜底走积分
+    const cost = Number(this.data.unitCost) || 0;
+    return this.doSave(cost > 0 ? 'points' : 'free');
+  },
+
+  onSaveByAd() {
+    return this.doSave('ad');
+  },
+
+  onSaveByPoints() {
+    return this.doSave('points');
+  },
+
   async onShareFriend() {
-    const { activeItem, downloadFormat, selectedColor, saving, canShareGif } =
-      this.data;
+    const { activeItem, downloadFormat, selectedColor, saving } = this.data;
     if (!activeItem || saving) return;
     if (downloadFormat !== 'gif') return;
     // 仅免费：以实时单价为准（避免 canShareGif 异步未刷新）
@@ -1101,12 +1163,6 @@ Page({
       typeof wx.shareFileMessage !== 'function'
     ) {
       wx.showToast({ title: '当前微信版本不支持', icon: 'none' });
-      return;
-    }
-    const convertGif = shouldConvertDownloadToGif(activeItem, downloadFormat);
-    if (
-      !(await this.ensureLibraryPay(convertGif ? '转 GIF 发送' : '发送表情'))
-    ) {
       return;
     }
 

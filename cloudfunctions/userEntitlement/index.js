@@ -212,6 +212,9 @@ exports.main = async (event = {}) => {
         homeFeedAdEvery: settings.homeFeedAdEvery,
         /** 素材库网格广告间隔（表情数）；0=关闭 */
         libraryGridAdEvery: settings.libraryGridAdEvery,
+        /** 素材库广告直存：每日上限 / 每条抵积分 */
+        libraryAdSaveDailyMax: settings.libraryAdSaveDailyMax,
+        libraryAdSavePointsPerAd: settings.libraryAdSavePointsPerAd,
         /** 保存单价（管理端可改） */
         downloadCosts: {
           static: settings.costStatic,

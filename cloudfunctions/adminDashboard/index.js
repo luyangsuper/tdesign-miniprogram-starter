@@ -180,8 +180,46 @@ function periodBlock(users, downloads, orders, extra = {}) {
       revenueYuan: yuanStr(sumFen(orders)),
       libraryDownloads: Math.max(0, Number(extra.libraryDownloads) || 0),
       workshopUses: Math.max(0, Number(extra.workshopUses) || 0),
+      jinriDownloads: Math.max(0, Number(extra.jinriDownloads) || 0),
+      jinriAdSaves: Math.max(0, Number(extra.jinriAdSaves) || 0),
+      jinriPointsSaves: Math.max(0, Number(extra.jinriPointsSaves) || 0),
+      jinriFreeSaves: Math.max(0, Number(extra.jinriFreeSaves) || 0),
+      jinriPointsSpent: Math.max(0, Number(extra.jinriPointsSpent) || 0),
     },
   };
+}
+
+/** 今日趣图 library_logs：广告直存 / 积分 / 免费 */
+function summarizeJinriLogs(logs) {
+  let total = 0;
+  let ad = 0;
+  let points = 0;
+  let free = 0;
+  let pointsSpent = 0;
+  (logs || []).forEach((row) => {
+    if (String(row.sourceId || '').trim() !== 'jinri') return;
+    total += 1;
+    const via = String(row.payVia || '').trim().toLowerCase();
+    const cost = Math.max(0, Number(row.cost) || 0);
+    if (via === 'ad') {
+      ad += 1;
+    } else if (via === 'admin') {
+      // 管理员免扣不计入广告直存
+      free += 1;
+    } else if (via === 'points') {
+      points += 1;
+      pointsSpent += cost;
+    } else if (via === 'free') {
+      free += 1;
+    } else if (cost > 0) {
+      // 旧日志无 payVia：按扣费记积分保存
+      points += 1;
+      pointsSpent += cost;
+    } else {
+      free += 1;
+    }
+  });
+  return { total, ad, points, free, pointsSpent };
 }
 
 const WORKSHOP_REASONS = ['bead_export', 'bead_advanced', 'image_export'];
@@ -707,7 +745,13 @@ exports.main = async (event = {}) => {
   try {
     if (!force) {
       const cached = await readDashboardCache();
-      if (cached && cached.periods && cached.summary && cached.summary.librarySources != null) {
+      if (
+        cached &&
+        cached.periods &&
+        cached.summary &&
+        cached.summary.librarySources != null &&
+        cached.summary.jinriDownloadsToday != null
+      ) {
         return {
           ok: true,
           data: {
@@ -932,6 +976,24 @@ exports.main = async (event = {}) => {
     const libraryActiveToday = new Set(
       (libraryLogsToday || []).map((r) => r.openid).filter(Boolean),
     ).size;
+    const jinriToday = summarizeJinriLogs(libraryLogsToday);
+    const jinriWeek = summarizeJinriLogs(libraryLogsWeek);
+    const jinriMonth = summarizeJinriLogs(libraryLogsMonth);
+    // 全部时段：用当月 + 再拉全量代价高；累计趣图用当月外再扫 library_logs 全量太贵，
+    // 这里用「全部」时段额外拉一次全量库日志条数已有；趣图细分仅统计已拉取的 month 集不够。
+    // 复用 library_logs 全量 count 成本高，改为再拉一批最近全量（与其它 rank 一致上限）。
+    let jinriAll = jinriMonth;
+    try {
+      const allJinriLogs = await fetchAll(
+        'library_logs',
+        { sourceId: 'jinri' },
+        'createdAt',
+        MAX,
+      );
+      jinriAll = summarizeJinriLogs(allJinriLogs);
+    } catch (e) {
+      /* keep month fallback */
+    }
     const workshopToday = (workshopTodayRows || []).length;
     const workshopWeek = (workshopWeekRows || []).length;
     const workshopMonth = (workshopMonthRows || []).length;
@@ -970,12 +1032,22 @@ exports.main = async (event = {}) => {
           (workshopByReasonToday.bead_export || 0) +
           (workshopByReasonToday.bead_advanced || 0),
         workshopImageToday: workshopByReasonToday.image_export || 0,
+        jinriDownloadsToday: jinriToday.total,
+        jinriAdSavesToday: jinriToday.ad,
+        jinriPointsSavesToday: jinriToday.points,
+        jinriFreeSavesToday: jinriToday.free,
+        jinriPointsSpentToday: jinriToday.pointsSpent,
       },
       periods: {
         week: {
           ...periodBlock(newUsersWeek, downloadsWeek, weekOrders, {
             libraryDownloads: libraryWeek,
             workshopUses: workshopWeek,
+            jinriDownloads: jinriWeek.total,
+            jinriAdSaves: jinriWeek.ad,
+            jinriPointsSaves: jinriWeek.points,
+            jinriFreeSaves: jinriWeek.free,
+            jinriPointsSpent: jinriWeek.pointsSpent,
           }),
           revenueTrend: weekTrend,
         },
@@ -983,6 +1055,11 @@ exports.main = async (event = {}) => {
           ...periodBlock(newUsersMonth, downloadsMonth, monthOrders, {
             libraryDownloads: libraryMonth,
             workshopUses: workshopMonth,
+            jinriDownloads: jinriMonth.total,
+            jinriAdSaves: jinriMonth.ad,
+            jinriPointsSaves: jinriMonth.points,
+            jinriFreeSaves: jinriMonth.free,
+            jinriPointsSpent: jinriMonth.pointsSpent,
           }),
           revenueTrend: monthTrend,
         },
@@ -990,6 +1067,11 @@ exports.main = async (event = {}) => {
           ...periodBlock(usersTotal, downloadsAll, ordersDelivered, {
             libraryDownloads: libraryDownloadsAllSafe,
             workshopUses: workshopAll,
+            jinriDownloads: jinriAll.total,
+            jinriAdSaves: jinriAll.ad,
+            jinriPointsSaves: jinriAll.points,
+            jinriFreeSaves: jinriAll.free,
+            jinriPointsSpent: jinriAll.pointsSpent,
           }),
           revenueTrend: allTrend,
         },

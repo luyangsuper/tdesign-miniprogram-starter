@@ -13,6 +13,10 @@ import {
   defaultWelcomeGiftPoints,
 } from '~/utils/giftHint';
 import { setHomeFeedAdEvery, setLibraryGridAdEvery } from '~/utils/nativeAd';
+import {
+  applyLibraryAdSaveFromSettings,
+  setLibraryAdSavePointsPerAd,
+} from '~/utils/libraryAdSave';
 import { applyDownloadCostsFromSettings, downloadCost } from '~/utils/pricing';
 import {
   applyBeadCostsFromSettings,
@@ -72,6 +76,8 @@ Page({
     saveAdRewardDailyMax: String(defaultSaveAdRewardDailyMax()),
     homeFeedAdEvery: String(defaultHomeFeedAdEvery()),
     libraryGridAdEvery: String(defaultLibraryGridAdEvery()),
+    libraryAdSaveDailyMax: '40',
+    libraryAdSavePointsPerAd: '2',
     costStatic: String(downloadCost('static')),
     costAnim: String(downloadCost('anim')),
     costWallpaper: String(downloadCost('wallpaper')),
@@ -246,6 +252,14 @@ Page({
             ? data.libraryGridAdEvery
             : defaultLibraryGridAdEvery(),
         ),
+        libraryAdSaveDailyMax: String(
+          data.libraryAdSaveDailyMax != null ? data.libraryAdSaveDailyMax : 40,
+        ),
+        libraryAdSavePointsPerAd: String(
+          data.libraryAdSavePointsPerAd != null
+            ? data.libraryAdSavePointsPerAd
+            : 2,
+        ),
         costStatic: String(
           data.costStatic != null ? data.costStatic : downloadCost('static'),
         ),
@@ -318,6 +332,7 @@ Page({
         campaigns: Array.isArray(data.campaigns) ? data.campaigns : [],
       });
       applyDownloadCostsFromSettings(data);
+      applyLibraryAdSaveFromSettings(data);
       applyBeadCostsFromSettings(data);
       applyImageToolCostsFromSettings(data);
     } catch (e) {
@@ -404,6 +419,18 @@ Page({
 
   onSaveAdRewardDailyMaxChange(e) {
     this.setData({ saveAdRewardDailyMax: (e.detail && e.detail.value) || '' });
+  },
+
+  onLibraryAdSaveDailyMaxChange(e) {
+    this.setData({
+      libraryAdSaveDailyMax: (e.detail && e.detail.value) || '',
+    });
+  },
+
+  onLibraryAdSavePointsPerAdChange(e) {
+    this.setData({
+      libraryAdSavePointsPerAd: (e.detail && e.detail.value) || '',
+    });
   },
 
   onHomeFeedAdEveryChange(e) {
@@ -730,6 +757,8 @@ Page({
     const saveAdRewardDailyMax = Number(this.data.saveAdRewardDailyMax);
     const homeFeedAdEvery = Number(this.data.homeFeedAdEvery);
     const libraryGridAdEvery = Number(this.data.libraryGridAdEvery);
+    const libraryAdSaveDailyMax = Number(this.data.libraryAdSaveDailyMax);
+    const libraryAdSavePointsPerAd = Number(this.data.libraryAdSavePointsPerAd);
     const costStatic = Number(this.data.costStatic);
     const costAnim = Number(this.data.costAnim);
     const costWallpaper = Number(this.data.costWallpaper);
@@ -774,6 +803,12 @@ Page({
       libraryGridAdEvery < 0 ||
       libraryGridAdEvery > 40 ||
       (libraryGridAdEvery > 0 && libraryGridAdEvery < 4) ||
+      Number.isNaN(libraryAdSaveDailyMax) ||
+      libraryAdSaveDailyMax < 0 ||
+      libraryAdSaveDailyMax > 100 ||
+      Number.isNaN(libraryAdSavePointsPerAd) ||
+      libraryAdSavePointsPerAd < 1 ||
+      libraryAdSavePointsPerAd > 99 ||
       !costOk(costStatic) ||
       !costOk(costAnim) ||
       !costOk(costWallpaper) ||
@@ -828,6 +863,8 @@ Page({
           saveAdRewardDailyMax,
           homeFeedAdEvery,
           libraryGridAdEvery,
+          libraryAdSaveDailyMax,
+          libraryAdSavePointsPerAd,
           costStatic,
           costAnim,
           costWallpaper,
@@ -863,6 +900,9 @@ Page({
       const nextLibEvery = data.libraryGridAdEvery ?? libraryGridAdEvery;
       setHomeFeedAdEvery(nextEvery);
       setLibraryGridAdEvery(nextLibEvery);
+      setLibraryAdSavePointsPerAd(
+        data.libraryAdSavePointsPerAd ?? libraryAdSavePointsPerAd,
+      );
       applyDownloadCostsFromSettings(data);
       applyBeadCostsFromSettings(data);
       applyImageToolCostsFromSettings(data);
@@ -880,6 +920,12 @@ Page({
         ),
         homeFeedAdEvery: String(nextEvery),
         libraryGridAdEvery: String(nextLibEvery),
+        libraryAdSaveDailyMax: String(
+          data.libraryAdSaveDailyMax ?? libraryAdSaveDailyMax,
+        ),
+        libraryAdSavePointsPerAd: String(
+          data.libraryAdSavePointsPerAd ?? libraryAdSavePointsPerAd,
+        ),
         costStatic: String(data.costStatic ?? costStatic),
         costAnim: String(data.costAnim ?? costAnim),
         costWallpaper: String(data.costWallpaper ?? costWallpaper),

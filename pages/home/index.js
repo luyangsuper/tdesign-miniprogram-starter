@@ -47,6 +47,7 @@ import {
   resolveHomeFeedAdEvery,
   shouldShowHomeFeedAds,
 } from '~/utils/nativeAd';
+import { applyLibraryAdSaveFromSettings } from '~/utils/libraryAdSave';
 import {
   applyPendingPointGifts,
   formatGiftAffordLine,
@@ -351,6 +352,11 @@ Page({
     batchSaving: false,
     /** 首页素材库入口右侧随机三图 */
     libBannerThumbs: [],
+    /** 今日趣图入口卡（与发现素材同高） */
+    dailyFeedList: [],
+    dailyFeedLoading: false,
+    dailyFeedReady: false,
+    dailyFeedDesc: '单张分享 · 点开即存',
     /** 首页搜索命中的素材库条目 */
     libSearchHits: [],
     libSearchLoading: false,
@@ -452,6 +458,7 @@ Page({
       this._homeShowDeferTimer = null;
       // refreshAdmin 内已含 refreshFeedAdGate，勿再调一次
       this.refreshAdmin();
+      this.loadDailyFeed();
       this.maybeShowWelcomeGift();
       this.syncWhatsNewBadge();
       this.maybeShowActivityGift();
@@ -567,6 +574,7 @@ Page({
       if (res && res.libraryGridAdEvery != null) {
         applyLibraryGridAdEveryFromSettings(res);
       }
+      applyLibraryAdSaveFromSettings(res || {});
       applyDownloadCostsFromSettings(res || {});
       applyBeadCostsFromSettings(res || {});
       applyImageToolCostsFromSettings(res || {});
@@ -718,6 +726,73 @@ Page({
 
   goLibrary() {
     wx.navigateTo({ url: '/pages/library/index' });
+  },
+
+  goDailyAll() {
+    wx.navigateTo({
+      url: '/pages/library/source/index?sourceId=jinri',
+    });
+  },
+
+  onDailyTap(e) {
+    const id = String(
+      (e && e.currentTarget && e.currentTarget.dataset && e.currentTarget.dataset.id) ||
+        '',
+    ).trim();
+    const q = id
+      ? `sourceId=jinri&itemId=${encodeURIComponent(id)}`
+      : 'sourceId=jinri';
+    wx.navigateTo({ url: `/pages/library/source/index?${q}` });
+  },
+
+  async loadDailyFeed() {
+    if (this._loadingDailyFeed) return;
+    this._loadingDailyFeed = true;
+    this.setData({ dailyFeedLoading: true });
+    try {
+      const res = await callFunction('listLibrary', {
+        action: 'dailyFeed',
+        limit: 3,
+      });
+      const data = (res && res.data) || {};
+      const source = data.source || {};
+      const list = (Array.isArray(data.list) ? data.list : [])
+        .map((row) => {
+          const costPoints =
+            row.costPoints != null && Number.isFinite(Number(row.costPoints))
+              ? Math.floor(Number(row.costPoints))
+              : null;
+          return {
+            _id: row._id || row.id || '',
+            name: String(row.name || '').trim(),
+            previewUrl: String(row.previewUrl || '').trim(),
+            previewFileID: String(row.previewFileID || '').trim(),
+            costPoints,
+            isFree: costPoints != null ? costPoints <= 0 : !!row.isFree,
+          };
+        })
+        .filter((x) => x._id && (x.previewUrl || x.previewFileID))
+        .slice(0, 3);
+      // 仅「今天」有图才展示入口；todayCount 优先
+      const todayCount = Number(source.todayCount);
+      const count = Number.isFinite(todayCount) ? todayCount : list.length;
+      const desc =
+        count > 0 ? `今日上新 ${count} 张 · 点图预览` : '单张分享 · 点开即存';
+      this.setData({
+        dailyFeedList: list,
+        dailyFeedDesc: desc,
+        dailyFeedReady: true,
+      });
+    } catch (e) {
+      console.warn('[home dailyFeed]', e);
+      this.setData({
+        dailyFeedList: [],
+        dailyFeedReady: true,
+      });
+    } finally {
+      this._loadingDailyFeed = false;
+      this.setData({ dailyFeedLoading: false });
+    }
   },
 
   /**
@@ -907,6 +982,7 @@ Page({
     this.updateScrollerHeight();
     this.refreshAdmin();
     this.ensureLibBannerThumbs();
+    this.loadDailyFeed();
     this.syncWhatsNewBadge();
     // 有保存偏好则先套默认筛选，再出快照壳 / 拉列表
     this.applyHomePrefOnBoot();

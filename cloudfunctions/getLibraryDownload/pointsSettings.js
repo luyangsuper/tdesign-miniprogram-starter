@@ -14,6 +14,10 @@ const DEFAULTS = {
   homeFeedAdEvery: 6,
   /** 素材库网格每隔多少个表情插一条广告；0=关闭；建议 8～16 */
   libraryGridAdEvery: 12,
+  /** 素材库「看广告直接保存」每用户每日上限；0=关闭广告直存 */
+  libraryAdSaveDailyMax: 40,
+  /** 每条广告抵多少积分（4 分默认需连看 2 条） */
+  libraryAdSavePointsPerAd: 2,
   /** 保存单价（与客户端 config.downloadCosts 默认对齐） */
   costStatic: 1,
   costAnim: 2,
@@ -53,6 +57,18 @@ function clampLibraryGridAdEvery(n, fallback) {
   return Math.max(4, Math.min(40, Math.floor(v)));
 }
 
+function clampLibraryAdSaveDailyMax(n, fallback) {
+  const v = Number(n);
+  if (Number.isNaN(v)) return fallback;
+  return Math.max(0, Math.min(100, Math.floor(v)));
+}
+
+function clampLibraryAdSavePointsPerAd(n, fallback) {
+  const v = Number(n);
+  if (Number.isNaN(v)) return fallback;
+  return Math.max(1, Math.min(99, Math.floor(v)));
+}
+
 /** 保存单价：至少 1，避免误设成免费 */
 function clampDownloadCost(n, fallback) {
   const v = Number(n);
@@ -85,6 +101,14 @@ function normalizeSettings(raw = {}) {
     libraryGridAdEvery: clampLibraryGridAdEvery(
       raw.libraryGridAdEvery,
       DEFAULTS.libraryGridAdEvery,
+    ),
+    libraryAdSaveDailyMax: clampLibraryAdSaveDailyMax(
+      raw.libraryAdSaveDailyMax,
+      DEFAULTS.libraryAdSaveDailyMax,
+    ),
+    libraryAdSavePointsPerAd: clampLibraryAdSavePointsPerAd(
+      raw.libraryAdSavePointsPerAd,
+      DEFAULTS.libraryAdSavePointsPerAd,
     ),
     costStatic: clampDownloadCost(raw.costStatic, DEFAULTS.costStatic),
     costAnim: clampDownloadCost(raw.costAnim, DEFAULTS.costAnim),
@@ -180,6 +204,16 @@ async function savePointsSettings(db, patch, meta = {}) {
       patch.libraryGridAdEvery !== undefined && patch.libraryGridAdEvery !== null
         ? patch.libraryGridAdEvery
         : prev.libraryGridAdEvery,
+    libraryAdSaveDailyMax:
+      patch.libraryAdSaveDailyMax !== undefined &&
+      patch.libraryAdSaveDailyMax !== null
+        ? patch.libraryAdSaveDailyMax
+        : prev.libraryAdSaveDailyMax,
+    libraryAdSavePointsPerAd:
+      patch.libraryAdSavePointsPerAd !== undefined &&
+      patch.libraryAdSavePointsPerAd !== null
+        ? patch.libraryAdSavePointsPerAd
+        : prev.libraryAdSavePointsPerAd,
     costStatic:
       patch.costStatic !== undefined && patch.costStatic !== null
         ? patch.costStatic

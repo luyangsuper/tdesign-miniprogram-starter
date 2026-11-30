@@ -23,6 +23,11 @@ const EMPTY_SUMMARY = {
   workshopUsesToday: 0,
   workshopBeadToday: 0,
   workshopImageToday: 0,
+  jinriDownloadsToday: 0,
+  jinriAdSavesToday: 0,
+  jinriPointsSavesToday: 0,
+  jinriFreeSavesToday: 0,
+  jinriPointsSpentToday: 0,
 };
 
 const EMPTY_PERIOD = {
@@ -32,6 +37,11 @@ const EMPTY_PERIOD = {
   revenueYuan: '0.00',
   libraryDownloads: 0,
   workshopUses: 0,
+  jinriDownloads: 0,
+  jinriAdSaves: 0,
+  jinriPointsSaves: 0,
+  jinriFreeSaves: 0,
+  jinriPointsSpent: 0,
 };
 
 const PERIOD_OPTIONS = [
