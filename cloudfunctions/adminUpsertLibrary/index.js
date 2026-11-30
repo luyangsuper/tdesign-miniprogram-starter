@@ -304,9 +304,9 @@ const ANIMATE_SOURCE = {
   id: 'animatemojis',
   title: '经典动态表情',
   subtitle: '多格式',
-  desc: '圆润笑脸与日常表情，含平面动图与 3D 静态图',
+  desc: '默认展示 Noto 3D 立体图，点开可切换 GIF / WebP / Lottie',
   uiTemplate: 'animated_multiformat',
-  formatsDefault: ['gif', 'webp', 'lottie', 'png'],
+  formatsDefault: ['png', 'gif', 'webp', 'lottie'],
   sort: 10,
   enabled: true,
   status: 'published',
@@ -1143,7 +1143,8 @@ async function runNotoOfficialTick(job) {
               .filter(Boolean),
           ),
         ).slice(0, 12),
-        previewFileID: files.webp || files.gif || files.png || '',
+        // 列表默认展示 3D 静图，减轻同屏 GIF/动画 WebP 卡顿
+        previewFileID: files.png || files.webp || files.gif || '',
         previewUrl: '',
         files,
         meta: {

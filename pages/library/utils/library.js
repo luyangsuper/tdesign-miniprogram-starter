@@ -78,7 +78,7 @@ export const LIB_SOURCE_PRESENTATION = {
   [LIB_SOURCE_ANIMATEMOJIS]: {
     title: '经典动态表情',
     badge: '多格式',
-    desc: '圆润笑脸与日常表情，含平面动图与 3D 静态图',
+    desc: '默认展示 Noto 3D 立体图，点开可切换 GIF / WebP / Lottie',
     thumbs: ['😀', '😂', '🥰', '😎'],
   },
   [LIB_SOURCE_FLUENT]: {
@@ -173,12 +173,16 @@ export function presentLibrarySource(source = {}) {
     count > shown && shown > 0 ? count - (shown - 1) : 0;
   return {
     id,
-    title: preset.title || String(source.title || '表情合集').trim() || '表情合集',
-    badge: preset.badge || '',
+    // 云端文案优先（后台可改）；preset 仅作缺省兜底
+    title:
+      String(source.title || '').trim() ||
+      preset.title ||
+      '表情合集',
+    badge: preset.badge || String(source.subtitle || '').trim() || '',
     isFree,
     desc:
-      preset.desc ||
       String(source.desc || '').trim() ||
+      preset.desc ||
       '精选动态表情，点开即可浏览下载',
     formatsText,
     countText: count > 0 ? `${count} 个表情` : '即将上新',
@@ -256,6 +260,16 @@ export function formatLabel(fmt) {
   return key ? key.toUpperCase() : '文件';
 }
 
+/** 经典动态里 files.png 为 Noto 3D 立体静图 */
+export function itemHasNoto3d(item) {
+  if (!item) return false;
+  const files = item.files || {};
+  if (!files.png || !String(files.png).trim()) return false;
+  const meta = item.meta || {};
+  if (meta.noto3d || meta.has3d) return true;
+  return String(item.sourceId || '') === LIB_SOURCE_ANIMATEMOJIS;
+}
+
 /** 条目云端真实有的格式（以 files 为准，避免空壳 formats） */
 export function itemAvailableFormats(item) {
   const files = (item && item.files) || {};
@@ -285,15 +299,25 @@ export function pickConvertibleStaticFormat(item) {
 
 /**
  * 下载弹层选项（全素材源统一）：
- * - 有原生 gif → 默认 GIF
- * - 仅有静图 → 默认仍给 GIF（保存时转码，导入微信更清晰），原格式可选
- * 标签一律用具体格式名，不用「动图/静图」指代扩展名
+ * - 经典动态有 Noto 3D → 标签「3D」，并排在最前
+ * - 有原生 gif → GIF 选项
+ * - 仅有静图 → 仍给 GIF（保存时转码，导入微信更清晰），原格式可选
  */
 export function itemDownloadFormatOptions(item) {
   const available = itemAvailableFormats(item);
   const hasGif = available.includes('gif');
   const staticSrc = pickConvertibleStaticFormat(item);
+  const noto3d = itemHasNoto3d(item);
   const opts = [];
+
+  if (noto3d) {
+    opts.push({
+      value: 'png',
+      label: '3D',
+      convertToGif: false,
+      billFormat: 'png',
+    });
+  }
 
   if (hasGif) {
     opts.push({
@@ -313,6 +337,7 @@ export function itemDownloadFormatOptions(item) {
 
   available.forEach((f) => {
     if (f === 'gif') return;
+    if (noto3d && f === 'png') return;
     opts.push({
       value: f,
       label: formatLabel(f),
@@ -324,9 +349,10 @@ export function itemDownloadFormatOptions(item) {
   return opts;
 }
 
-/** 默认下载格式：优先 GIF（含静图转 GIF） */
+/** 默认下载/预览格式：经典动态优先 3D，其余优先 GIF */
 export function defaultDownloadFormat(item) {
   const opts = itemDownloadFormatOptions(item);
+  if (itemHasNoto3d(item) && opts.some((o) => o.value === 'png')) return 'png';
   const gif = opts.find((o) => o.value === 'gif');
   if (gif) return 'gif';
   return (opts[0] && opts[0].value) || 'gif';
@@ -360,5 +386,7 @@ export function resolveItemPreview(item) {
   if (item.previewUrl) return String(item.previewUrl);
   if (item.previewFileID) return '';
   const files = item.files || {};
-  return String(files.webp || files.gif || files.png || '').trim();
+  return String(
+    files.png || files.jpg || files.jpeg || files.webp || files.gif || '',
+  ).trim();
 }

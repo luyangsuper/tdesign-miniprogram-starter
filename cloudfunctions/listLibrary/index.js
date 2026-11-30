@@ -36,8 +36,8 @@ const SOURCE_SEEDS = [
     id: SOURCE_ANIMATE,
     title: '经典动态表情',
     subtitle: '多格式',
-    desc: '圆润笑脸与日常表情，含平面动图与 3D 静态图',
-    formatsDefault: ['gif', 'webp', 'lottie', 'png'],
+    desc: '默认展示 Noto 3D 立体图，点开可切换 GIF / WebP / Lottie',
+    formatsDefault: ['png', 'gif', 'webp', 'lottie'],
     sort: 10,
   },
   {
@@ -103,17 +103,21 @@ function pickPreviewRef(item) {
   if (item.previewUrl && isHttpUrl(item.previewUrl)) return String(item.previewUrl);
   if (item.previewFileID) return String(item.previewFileID);
   const files = item.files || {};
-  return String(files.webp || files.gif || files.png || '').trim();
+  // 真静图优先（Noto 3D 在 png）；webp/gif 多为动图，同屏易卡
+  return String(
+    files.png || files.jpg || files.jpeg || files.webp || files.gif || '',
+  ).trim();
 }
 
-/** 列表缩略图：优先静图，减少同屏 GIF 解码卡顿 */
+/** 列表缩略图：优先真静图（png/jpg），避免同屏解码 GIF / 动画 WebP */
 function pickListThumbRef(item) {
   if (!item) return '';
   const files = item.files || {};
-  if (files.webp) return String(files.webp).trim();
   if (files.png) return String(files.png).trim();
   if (files.jpg) return String(files.jpg).trim();
   if (files.jpeg) return String(files.jpeg).trim();
+  if (files.webp) return String(files.webp).trim();
+  if (files.gif) return String(files.gif).trim();
   return pickPreviewRef(item);
 }
 
@@ -153,28 +157,43 @@ async function ensureLibSources(opts = false) {
       const row = snap && snap.data;
       exists = !!row;
       if (exists) {
-        // 同步展示文案；enabled/status 仅补缺，不覆盖手动关闭
-        const patch = {
-          title: seed.title,
-          subtitle: seed.subtitle,
-          desc: seed.desc,
-          formatsDefault: seed.formatsDefault,
-          sort: seed.sort,
-          updatedAt: db.serverDate(),
-        };
+        // 仅补缺：后台（videoToEmoji 趣图铺子）改的文案/排序/定价不要被种子盖掉
+        const patch = {};
+        if (!String(row.title || '').trim() && seed.title) patch.title = seed.title;
+        if (!String(row.subtitle || '').trim() && seed.subtitle) {
+          patch.subtitle = seed.subtitle;
+        }
+        if (!String(row.desc || '').trim() && seed.desc) patch.desc = seed.desc;
+        if (
+          (!Array.isArray(row.formatsDefault) || !row.formatsDefault.length) &&
+          Array.isArray(seed.formatsDefault)
+        ) {
+          patch.formatsDefault = seed.formatsDefault;
+        }
+        if (!(Number(row.sort) > 0) && Number(seed.sort) > 0) {
+          patch.sort = seed.sort;
+        }
         if (row.enabled !== true && row.enabled !== false) {
           patch.enabled = true;
         }
         if (!row.status) {
           patch.status = 'published';
         }
-        if (seed.costs && typeof seed.costs === 'object') {
+        // costs：仅当库里还没有定价字段时，才用种子补默认
+        if (
+          seed.costs &&
+          typeof seed.costs === 'object' &&
+          (row.costs == null || typeof row.costs !== 'object')
+        ) {
           patch.costs = seed.costs;
         }
-        // eslint-disable-next-line no-await-in-loop
-        await ref.update({
-          data: patch,
-        });
+        if (Object.keys(patch).length) {
+          patch.updatedAt = db.serverDate();
+          // eslint-disable-next-line no-await-in-loop
+          await ref.update({
+            data: patch,
+          });
+        }
       }
     } catch (e) {
       exists = false;
@@ -601,7 +620,7 @@ async function listItems(event) {
     }
   }
 
-  // 列表只换缩略图链（优先静图）；点开预览再换各格式
+  // 列表只换缩略图链（优先 3D/静图 png）；点开预览再换各格式
   const previewIds = [];
   rows.forEach((row) => {
     const ref = pickListThumbRef(row);
@@ -626,15 +645,15 @@ async function listItems(event) {
     else if (previewRef) previewUrl = urlMap[previewRef] || '';
     if (!previewUrl) {
       previewUrl =
-        fileUrls.webp || fileUrls.png || fileUrls.gif || fileUrls.lottie || '';
+        fileUrls.png || fileUrls.webp || fileUrls.gif || fileUrls.lottie || '';
     }
     // 预览链回填到对应格式，点开时可直接用
-    if (previewUrl && previewRef && files.webp === previewRef) {
+    if (previewUrl && previewRef && files.png === previewRef) {
+      fileUrls.png = previewUrl;
+    } else if (previewUrl && previewRef && files.webp === previewRef) {
       fileUrls.webp = previewUrl;
     } else if (previewUrl && previewRef && files.gif === previewRef) {
       fileUrls.gif = previewUrl;
-    } else if (previewUrl && previewRef && files.png === previewRef) {
-      fileUrls.png = previewUrl;
     }
     return {
       _id: row._id,
@@ -681,7 +700,7 @@ function mapItemRow(row, urlMap = {}) {
   else if (previewRef) previewUrl = urlMap[previewRef] || '';
   if (!previewUrl) {
     previewUrl =
-      fileUrls.webp || fileUrls.gif || fileUrls.png || fileUrls.lottie || '';
+      fileUrls.png || fileUrls.webp || fileUrls.gif || fileUrls.lottie || '';
   }
   return {
     _id: row._id,

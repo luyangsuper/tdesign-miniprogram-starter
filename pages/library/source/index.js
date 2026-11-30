@@ -5,6 +5,7 @@ import {
   canSaveFormatToAlbum,
   defaultDownloadFormat,
   itemDownloadFormatOptions,
+  itemHasNoto3d,
   presentLibrarySource,
   resolveLibraryBillFormat,
   resolveSourceLibraryUnitCost,
@@ -121,7 +122,8 @@ function resolveVariantFileId(item, color, format) {
     if (hit) return String(hit).trim();
   }
   const files = (item && item.files) || {};
-  return String(files[fmt] || files.gif || item.previewFileID || '').trim();
+  // 严格按所选格式取 fileID，禁止回退到其它格式（否则预览会一直停在列表 3D 图）
+  return String(files[fmt] || '').trim();
 }
 
 Page({
@@ -315,10 +317,9 @@ Page({
   },
 
   async bootstrap() {
+    // 仅作加载前占位；最终标题以云端 lib_sources 为准（见 loadSourceMeta）
     const hint = SOURCE_TITLE_HINT[this.data.sourceId];
     if (hint && !this.data.sourceTitle) {
-      this.setData({ sourceTitle: hint });
-    } else if (hint) {
       this.setData({ sourceTitle: hint });
     }
     // 先拉源单价（免费源 costs=0），避免弹层误判成付费藏「发给好友」
@@ -782,28 +783,32 @@ Page({
       .trim()
       .toLowerCase();
     const urls = (item && item.fileUrls) || {};
+    const files = (item && item.files) || {};
     const listPreview = String((item && item.previewUrl) || '').trim();
     const variantUrlKey = colorKey ? `${key}__${colorKey}` : key;
     if (variantUrlKey && urls[variantUrlKey]) {
       return { url: urls[variantUrlKey], placeholder: '' };
     }
     if (key === 'gif' && shouldConvertDownloadToGif(item, key)) {
+      const staticUrl = urls.webp || urls.png || urls.jpg || listPreview || '';
       return {
-        url: urls.webp || urls.png || urls.jpg || listPreview || '',
-        placeholder: '',
+        url: staticUrl,
+        placeholder: staticUrl ? '' : '加载预览中…',
       };
     }
-    if (!colorKey && urls[key]) return { url: urls[key], placeholder: '' };
+    // Lottie/SVG 本身不是图片：用已换签的动图做示意，勿回退到列表 3D 静图冒充
     if (key === 'lottie' || key === 'svg') {
+      const standIn = urls.gif || urls.webp || '';
       return {
-        url: urls.gif || urls.webp || listPreview || '',
-        placeholder: urls.gif || urls.webp || listPreview
+        url: standIn,
+        placeholder: standIn
           ? ''
           : key === 'lottie'
             ? '动画文件无图预览，保存将复制链接'
             : '矢量图无图预览，保存将复制链接',
       };
     }
+    if (!colorKey && urls[key]) return { url: urls[key], placeholder: '' };
     if (colorKey) {
       const def = String(
         (item.meta && item.meta.defaultColor) || 'original',
@@ -814,9 +819,13 @@ Page({
       }
       return { url: '', placeholder: '加载预览中…' };
     }
+    // 该格式有云文件但尚未换签：绝不能用列表其它格式的 previewUrl 顶替
+    if (String(files[key] || '').trim()) {
+      return { url: '', placeholder: '加载预览中…' };
+    }
     return {
-      url: listPreview || urls.gif || urls.webp || urls.png || '',
-      placeholder: '',
+      url: listPreview || '',
+      placeholder: listPreview ? '' : '暂无预览',
     };
   },
 
@@ -843,19 +852,24 @@ Page({
           ? '发微信可能被压缩'
           : '原格式免费，发微信可能被压缩';
     } else if (key === 'png') {
-      tip =
-        unitCost > 0
-          ? 'PNG，发微信可能被压缩'
-          : 'PNG 原格式免费，发微信可能被压缩';
+      if (itemHasNoto3d(active)) {
+        tip =
+          unitCost > 0
+            ? 'Noto 3D 立体静图，发微信可能被压缩'
+            : 'Noto 3D 立体静图，原格式免费';
+      } else {
+        tip =
+          unitCost > 0
+            ? 'PNG，发微信可能被压缩'
+            : 'PNG 原格式免费，发微信可能被压缩';
+      }
     } else if (key === 'lottie') {
       tip = 'Lottie 文件，复制链接后给设计工具用';
     } else if (key === 'svg') {
       tip = 'SVG，复制链接后给设计工具用';
     }
-    const previewFileID = String(
-      resolveVariantFileId(active, colorKey, key) ||
-        (active && active.previewFileID) ||
-        '',
+    const formatFileId = String(
+      resolveVariantFileId(active, colorKey, key) || '',
     ).trim();
     const cacheKey = colorKey ? `${key}__${colorKey}` : key;
     const hasCached = !!(active && active.fileUrls && active.fileUrls[cacheKey]);
@@ -869,22 +883,32 @@ Page({
       // 仅免费 GIF 显示「发给好友」（收费走保存/看广告）
       canShareGif: key === 'gif' && unitCost <= 0,
       previewDisplayUrl: preview.url || '',
-      previewFileID: /^cloud:\/\//.test(previewFileID) ? previewFileID : '',
+      previewFileID: /^cloud:\/\//.test(formatFileId) ? formatFileId : '',
       previewPlaceholder: preview.placeholder || '',
     });
-    // 无可用预览链、或换了颜色尚无缓存时，按 fileID 换签（勿因 listPreview 是 https 而跳过）
-    if (
-      previewFileID &&
-      /^cloud:\/\//.test(previewFileID) &&
-      (!preview.url || (colorKey && !hasCached))
-    ) {
-      const def = String(
-        (active && active.meta && active.meta.defaultColor) || 'original',
-      ).toLowerCase();
-      // 默认色已有列表 https 时不必再换签
-      if (!(preview.url && colorKey && colorKey === def)) {
-        this.ensureFormatPreviewUrl(active, key, colorKey);
+    // 当前格式尚未换签：必须按该格式 fileID 拉临时链（不能因列表 3D https 而跳过）
+    if (key === 'lottie' || key === 'svg') {
+      // 示意预览优先 GIF/WebP
+      if (!preview.url) {
+        const files = (active && active.files) || {};
+        const standIn = files.gif ? 'gif' : files.webp ? 'webp' : '';
+        if (standIn) this.ensureFormatPreviewUrl(active, standIn, '');
       }
+    } else if (
+      formatFileId &&
+      /^cloud:\/\//.test(formatFileId) &&
+      !hasCached
+    ) {
+      this.ensureFormatPreviewUrl(active, key, colorKey);
+    } else if (
+      formatFileId &&
+      /^https?:\/\//i.test(formatFileId) &&
+      !preview.url
+    ) {
+      this.setData({
+        previewDisplayUrl: formatFileId,
+        previewPlaceholder: '',
+      });
     }
   },
 
