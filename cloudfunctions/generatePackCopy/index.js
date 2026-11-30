@@ -470,14 +470,14 @@ function buildPrompt(categoryName, includeArticle, contentType) {
   const theme = String(categoryName || '').trim() || typeName;
   const typeHint =
     type === 'wallpaper'
-      ? '这是壁纸合集：文案侧重手机/桌面壁纸观感、构图与氛围，不要写成表情包。'
+      ? '这是壁纸合集：文案侧重封面构图、色调、氛围与锁屏/桌面观感，不要写成表情包。'
       : type === 'avatar'
-        ? '这是头像合集：文案侧重头像气质、适用社交场景，不要写成表情包。'
+        ? '这是头像合集：文案侧重封面人物气质、五官神态与社交头像场景，不要写成表情包。'
         : type === 'video'
-          ? '这是视频合集：文案侧重短视频氛围与适用场景，不要写成静态表情包。'
-          : '这是表情合集：可结合封面风格、配色、表情氛围补充，但角色名须围绕主题。';
+          ? '这是视频合集：文案侧重封面动态感与短视频氛围，不要写成静态表情包。'
+          : '这是表情合集：必须先看封面里具体在演什么（表情、动作、道具、分镜），标题和简介都要落到这些画面细节，不要空泛夸「可爱/好用」。';
   const articleBlock = includeArticle
-    ? `3. article：适合发「微信公众号」的推文正文（纯文本，可分段），约 200～450 字；语气温馨可爱，可穿插少量 emoji；围绕「${theme}」与「${typeName}合集」写亮点、适用场景、结尾引导（如下载小程序「趣图铺子」查看合集），不要写 Markdown 标题符号 #，不要编造不存在的价格/活动。
+    ? `3. article：适合发「微信公众号」的推文正文（纯文本，可分段），约 200～450 字；语气温馨可爱，可穿插少量 emoji；围绕封面里看到的具体表情内容与「${theme}」写亮点、适用场景、结尾引导（如下载小程序「趣图铺子」查看合集），不要写 Markdown 标题符号 #，不要编造不存在的价格/活动。
 
 只输出一个 JSON 对象，不要其它说明，格式：
 {"title":"...","description":"...","article":"..."}`
@@ -486,19 +486,30 @@ function buildPrompt(categoryName, includeArticle, contentType) {
 只输出一个 JSON 对象，不要其它说明，格式：
 {"title":"...","description":"..."}`;
 
-  return `你是微信生态内容运营助手。请根据「合集类型」「主题分类」和这张合集封面图，生成中文文案。语气要可爱、温馨、亲切，像朋友分享好物，可自然穿插少量 emoji（如 ✨💕🌸🐾🌈😊🥰 等），不要堆砌、不要每句都加。
+  return `你是微信生态内容运营助手。请仔细观察这张合集封面图，再结合「合集类型」「主题分类」生成中文文案。语气可爱、亲切，可点缀少量 emoji，不要堆砌。
 
 【合集类型】
 ${typeName}
 
-【主题分类（以它为准识别角色/系列，不要猜错；若仅有类型名则按类型写）】
+【主题分类（角色/系列名以它为准，禁止改成别的 IP）】
 ${theme}
 
-说明：封面图可能画风抽象，仅靠识图容易认错角色。文案中的角色名、系列名必须围绕上述主题分类展开。${typeHint}
+【识图要求 · 很重要】
+- 先描述封面里实际看到的内容：角色外观、表情情绪（笑/哭/生气/害羞等）、动作姿势、道具、分镜格子、配色与画风。
+- 角色名用主题「${theme}」；若封面有多格表情，抓住 1～2 个最醒目的情绪或梗来写标题。
+- ${typeHint}
+- 禁止套话标题，例如：「超可爱${theme}」「${theme}表情包合集」「甜甜${theme}来啦」「日常表情合集」这类换皮文案。
+- 同一主题不同封面，标题必须能区分画面差异（别人只看标题应能猜到封面大概在干嘛）。
 
 要求：
-1. title：合集标题，适合小程序列表展示，中文约 12 字以内（可另加 1～2 个可爱 emoji），带一点吸引力，不要引号；应能看出与「${theme}」相关，并可自然体现「${typeName}」。
-2. description：用户可见简介，1～3 句，可换行，合计不超过 120 字；语气轻松温馨，可点缀 2～4 个 emoji；点明主题「${theme}」与合集类型「${typeName}」。
+1. title：小程序列表标题，中文约 8～14 字（可另加 0～2 个 emoji），不要引号。
+   - 结构优先：「角色/主题 + 封面里的具体情绪或梗」，例如「${theme}崩溃翻白眼」「${theme}举手投降」这种信息密度；不要只写「${theme}${typeName}」。
+   - 必须能从封面内容推导出来，避免万能形容词堆砌。
+2. description：用户可见简介，3～5 句，可换行，合计约 160～280 字（勿超过 300 字）。
+   - 第 1 句点明「${theme}」与合集类型；
+   - 中间具体写封面/合集里有哪些情绪、场景、聊天用途（早安晚安、吐槽、宠粉、表白等，需与画面相符）；
+   - 可提画风或配色感受；结尾一句轻轻邀请保存使用；
+   - 语气轻松，emoji 总共 3～6 个即可。
 ${articleBlock}`;
 }
 
@@ -558,7 +569,7 @@ async function callCloudbaseOnce(
       includeArticle,
       contentType,
     ),
-    temperature: 0.7,
+    temperature: 0.9,
   });
   if (result && result.error) {
     const err = new Error(
@@ -594,8 +605,8 @@ async function callChatOnce(
       includeArticle,
       contentType,
     ),
-    temperature: 0.7,
-    max_tokens: includeArticle ? 1024 : 400,
+    temperature: 0.9,
+    max_tokens: includeArticle ? 1200 : 700,
     response_format: { type: 'json_object' },
   };
   const json = await httpsJson(url, body, 45000, {
