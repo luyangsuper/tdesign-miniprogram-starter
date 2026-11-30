@@ -10,7 +10,8 @@
   box-sizing: border-box;
   background-color: var(--td-bg-color-container);
   box-shadow: 0 -8rpx 24rpx rgba(0, 0, 0, 0.08);
-  --td-tab-bar-height: @tab-bar-item-height;
+  /* 与 @tab-bar-height 一致（含 item 上下 margin），避免栏体矮一截露出页面灰底 */
+  --td-tab-bar-height: @tab-bar-height;
   --td-tab-bar-bg-color: transparent;
   /* 与 static/tab 图标配色固定：闲置灰 / 首页绿 / 我的橙，不跟主题色 */
   --td-tab-bar-color: #c8c3bd;

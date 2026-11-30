@@ -4,7 +4,7 @@
   min-height: 100vh;
   box-sizing: border-box;
   background:
-    radial-gradient(120% 55% at 50% -8%, rgba(16, 185, 129, 0.1), transparent 52%),
+    radial-gradient(120% 55% at 50% -8%, var(--td-brand-color-light), transparent 52%),
     var(--td-bg-color-page);
   .ui-type-tokens();
 
@@ -57,7 +57,7 @@
   padding: 24rpx 22rpx 22rpx;
   border-radius: 24rpx;
   background: var(--td-bg-color-container);
-  box-shadow: 0 8rpx 24rpx rgba(15, 23, 42, 0.04);
+  box-shadow: 0 8rpx 24rpx var(--td-shadow-1, transparent);
   box-sizing: border-box;
   overflow: hidden;
 }
@@ -75,7 +75,7 @@
   height: 360rpx;
   border-radius: 18rpx;
   overflow: hidden;
-  background: rgba(15, 23, 42, 0.03);
+  background: var(--td-bg-color-secondarycontainer);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -84,8 +84,8 @@
 .imgtool__preview--pick {
   height: auto;
   min-height: 280rpx;
-  background: rgba(7, 193, 96, 0.04);
-  border: 2rpx dashed rgba(7, 193, 96, 0.35);
+  background: var(--td-brand-color-light);
+  border: 2rpx dashed var(--td-brand-color);
 }
 
 .imgtool__preview-img {
@@ -125,7 +125,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  background: rgba(255, 255, 255, 0.72);
+  background: var(--td-bg-color-container);
 }
 
 .imgtool__checking {
@@ -152,8 +152,8 @@
   margin: 0 0 16rpx;
   padding: 18rpx 20rpx;
   border-radius: 16rpx;
-  background: rgba(7, 193, 96, 0.1);
-  border: 2rpx solid rgba(7, 193, 96, 0.28);
+  background: var(--td-brand-color-light);
+  border: 2rpx solid var(--td-brand-color-light-active);
   box-sizing: border-box;
 }
 
@@ -233,19 +233,19 @@
   text-align: center;
   padding: 18rpx 8rpx;
   border-radius: 16rpx;
-  background: rgba(15, 23, 42, 0.06);
+  background: var(--td-bg-color-secondarycontainer);
   border: 2rpx solid transparent;
   box-sizing: border-box;
   font-size: 26rpx;
   font-weight: 600;
-  color: rgba(15, 23, 42, 0.55);
+  color: var(--td-text-color-secondary);
   line-height: 1.2;
 }
 
 .imgtool__chip.is-on {
-  background: rgba(7, 193, 96, 0.14);
-  border-color: rgba(7, 193, 96, 0.45);
-  color: #07c160;
+  background: var(--td-brand-color-light);
+  border-color: var(--td-brand-color);
+  color: var(--td-brand-color);
 }
 
 /* —— 预设：flex 换行宫格（默认 4 列，修饰符覆盖） —— */
@@ -279,7 +279,7 @@
   margin-bottom: 16rpx;
   padding: 8rpx 16rpx;
   border-radius: 16rpx;
-  background: rgba(15, 23, 42, 0.05);
+  background: var(--td-bg-color-secondarycontainer);
   box-sizing: border-box;
   --td-input-border-color: transparent;
   --td-input-bg-color: transparent;
@@ -329,7 +329,7 @@
   height: 128rpx;
   border-radius: 16rpx;
   overflow: hidden;
-  background: rgba(15, 23, 42, 0.05);
+  background: var(--td-bg-color-secondarycontainer);
   box-sizing: border-box;
   border: 2rpx solid transparent;
 }
@@ -343,6 +343,6 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  border: 2rpx dashed rgba(7, 193, 96, 0.35);
-  background: rgba(7, 193, 96, 0.04);
+  border: 2rpx dashed var(--td-brand-color);
+  background: var(--td-brand-color-light);
 }

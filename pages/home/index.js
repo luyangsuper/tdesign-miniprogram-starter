@@ -1259,7 +1259,8 @@ Page({
     try {
       const win = getWindowInfoSafe();
       const w = win.windowWidth || 375;
-      const tabBarPx = Math.round((100 / 750) * w);
+      // 与 variable.less @tab-bar-height（90rpx）对齐；勿再多留，否则底栏上方会露出灰条
+      const tabBarPx = Math.round((90 / 750) * w);
       const safeBottom =
         win.safeArea && win.screenHeight
           ? Math.max(0, win.screenHeight - win.safeArea.bottom)

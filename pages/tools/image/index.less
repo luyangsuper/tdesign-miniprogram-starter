@@ -5,7 +5,7 @@
   padding: 28rpx 26rpx;
   border-radius: 24rpx;
   background: var(--td-bg-color-container);
-  box-shadow: 0 6rpx 18rpx rgba(15, 23, 42, 0.04);
+  box-shadow: 0 6rpx 18rpx var(--td-shadow-1, transparent);
   display: flex;
   flex-direction: column;
   gap: 6rpx;
@@ -47,7 +47,7 @@
 .imghub__group {
   border-radius: 24rpx;
   background: var(--td-bg-color-container);
-  box-shadow: 0 6rpx 18rpx rgba(15, 23, 42, 0.04);
+  box-shadow: 0 6rpx 18rpx var(--td-shadow-1, transparent);
   overflow: hidden;
 }
 
@@ -57,7 +57,7 @@
   gap: 22rpx;
   padding: 22rpx 20rpx;
   box-sizing: border-box;
-  border-bottom: 1rpx solid var(--td-border-level1-color, rgba(15, 23, 42, 0.06));
+  border-bottom: 1rpx solid var(--td-border-level1-color);
 }
 
 .imghub__row:last-child {
@@ -65,10 +65,10 @@
 }
 
 .imghub__row--hover {
-  background: rgba(7, 193, 96, 0.05);
+  background: var(--td-brand-color-light);
 }
 
-/* 实色圆角块 + 白图标：对比更强，不像「小符号塞浅底」 */
+/* 实色圆角块 + 白图标 */
 .imghub__row-icon {
   width: 96rpx;
   height: 96rpx;
@@ -77,7 +77,7 @@
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  box-shadow: 0 8rpx 16rpx rgba(15, 23, 42, 0.1);
+  box-shadow: 0 8rpx 16rpx var(--td-shadow-1, transparent);
 }
 
 .imghub__row-body {
@@ -115,7 +115,7 @@
   width: 44rpx;
   height: 44rpx;
   border-radius: 999rpx;
-  background: rgba(15, 23, 42, 0.04);
+  background: var(--td-bg-color-secondarycontainer);
   display: flex;
   align-items: center;
   justify-content: center;
