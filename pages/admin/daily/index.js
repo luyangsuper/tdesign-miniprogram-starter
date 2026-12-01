@@ -6,7 +6,7 @@ const SOURCE_ID = 'jinri';
 const PAGE_SIZE = 40;
 const DEFAULT_COST = 2;
 
-function fileFmt(path) {
+function fileFmtFromName(path) {
   const m = String(path || '')
     .toLowerCase()
     .match(/\.([a-z0-9]+)(?:\?|$)/);
@@ -14,6 +14,80 @@ function fileFmt(path) {
   if (ext === 'jpeg') ext = 'jpg';
   if (['gif', 'png', 'jpg', 'webp'].includes(ext)) return ext;
   return '';
+}
+
+/** 读文件头判断真实格式（手机端 temp 路径常无扩展名，且压缩后可能已变成 jpeg） */
+function sniffImageFmt(path) {
+  return new Promise((resolve) => {
+    try {
+      const fs = wx.getFileSystemManager();
+      fs.readFile({
+        filePath: path,
+        position: 0,
+        length: 16,
+        success: (res) => {
+          try {
+            const buf = res.data;
+            const u8 =
+              buf instanceof ArrayBuffer
+                ? new Uint8Array(buf)
+                : buf && buf.buffer
+                  ? new Uint8Array(buf.buffer, buf.byteOffset || 0, Math.min(16, buf.byteLength || 0))
+                  : null;
+            if (!u8 || u8.length < 3) {
+              resolve('');
+              return;
+            }
+            // GIF87a / GIF89a
+            if (
+              u8[0] === 0x47 &&
+              u8[1] === 0x49 &&
+              u8[2] === 0x46
+            ) {
+              resolve('gif');
+              return;
+            }
+            // PNG
+            if (
+              u8[0] === 0x89 &&
+              u8[1] === 0x50 &&
+              u8[2] === 0x4e &&
+              u8[3] === 0x47
+            ) {
+              resolve('png');
+              return;
+            }
+            // JPEG
+            if (u8[0] === 0xff && u8[1] === 0xd8 && u8[2] === 0xff) {
+              resolve('jpg');
+              return;
+            }
+            // WEBP: RIFF....WEBP
+            if (
+              u8.length >= 12 &&
+              u8[0] === 0x52 &&
+              u8[1] === 0x49 &&
+              u8[2] === 0x46 &&
+              u8[3] === 0x46 &&
+              u8[8] === 0x57 &&
+              u8[9] === 0x45 &&
+              u8[10] === 0x42 &&
+              u8[11] === 0x50
+            ) {
+              resolve('webp');
+              return;
+            }
+            resolve('');
+          } catch (e) {
+            resolve('');
+          }
+        },
+        fail: () => resolve(''),
+      });
+    } catch (e) {
+      resolve('');
+    }
+  });
 }
 
 function mapRow(row) {
@@ -220,10 +294,12 @@ Page({
 
   onPickUpload() {
     if (this.data.uploading) return;
+    // 必须 original：手机端默认压缩会把 GIF 压成静态 JPEG
     wx.chooseMedia({
       count: 9,
       mediaType: ['image'],
       sourceType: ['album', 'camera'],
+      sizeType: ['original'],
       success: (res) => {
         const files = (res.tempFiles || []).filter((f) => f && f.tempFilePath);
         if (!files.length) return;
@@ -262,12 +338,17 @@ Page({
 
   async uploadOne(file) {
     const path = String(file.tempFilePath || '');
-    let fmt = fileFmt(path);
+    // 优先文件头；手机 temp 路径常无扩展名，fileType 往往只是 "image"
+    let fmt =
+      (await sniffImageFmt(path)) ||
+      fileFmtFromName(path) ||
+      fileFmtFromName(file.name || file.tempFilePath || '');
     if (!fmt) {
       const t = String(file.fileType || file.type || '').toLowerCase();
       if (t.includes('gif')) fmt = 'gif';
       else if (t.includes('png')) fmt = 'png';
       else if (t.includes('webp')) fmt = 'webp';
+      else if (t.includes('jpeg') || t.includes('jpg')) fmt = 'jpg';
       else fmt = 'jpg';
     }
     const now = Date.now();
