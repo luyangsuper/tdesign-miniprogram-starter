@@ -17,6 +17,7 @@ import {
   pairByIndex,
   splitPreviewMedia,
 } from '../utils/pairFiles';
+import { resolveLocalImageExt } from '../utils/imageFmt';
 import { applyThemeToPage, getThemeStyle } from '~/utils/theme';
 
 const gridConfig = { column: 4, width: 160, height: 160 };
@@ -525,9 +526,10 @@ Page({
     if (String(local).startsWith('cloud://')) return local;
     if (!local) return '';
     const name = getFileName(file);
-    const ext = (name.split('.').pop() || local.split('.').pop() || 'jpg')
-      .split('?')[0]
-      .toLowerCase();
+    const ext = await resolveLocalImageExt(local, {
+      name,
+      fallback: 'jpg',
+    });
     const cloudPath = `packs/cover_ai/${Date.now()}.${ext || 'jpg'}`;
     const fileID = await uploadFile(cloudPath, local);
     // 回写，避免重复上传
@@ -988,9 +990,14 @@ Page({
         continue;
       }
       const name = getFileName(file);
-      const fallbackExt = isVideoFile(file) ? 'mp4' : 'png';
-      const ext = (name.split('.').pop() || local.split('.').pop() || fallbackExt).split('?')[0];
-      const safeBase = (name.replace(/\.[^.]+$/, '') || `file_${i}`).replace(/[^\w.-]/g, '_');
+      const video = isVideoFile(file);
+      // eslint-disable-next-line no-await-in-loop
+      const ext = await resolveLocalImageExt(local, {
+        name,
+        isVideo: video,
+        fallback: video ? 'mp4' : 'png',
+      });
+      const safeBase = (name.replace(/\.[^.]+$/, '') || `file_${i}`).replace(/[^\w.-]+/g, '_');
       const cloudPath = `packs/${folder}/${stamp}_${safeBase}.${ext}`;
       // eslint-disable-next-line no-await-in-loop
       const fileID = await uploadFile(cloudPath, local);
