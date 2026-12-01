@@ -43,7 +43,7 @@ const CLOUD_CACHE_KEY = 'festival_cloud_cache';
 
 /**
  * 顶栏：750×188 = 4:1（接近常见机型「屏宽:导航高」）。
- * AI 出图用 4:1；上传裁剪固定此规格；展示高度跟系统导航（含状态栏），aspectFill 等比铺满。
+ * 顶栏图建议 4:1；上传裁剪固定此规格；展示高度跟系统导航（含状态栏），aspectFill 等比铺满。
  */
 export const FESTIVAL_BANNER_SPEC = {
   width: 750,
@@ -54,7 +54,7 @@ export const FESTIVAL_BANNER_SPEC = {
 };
 
 /**
- * 底栏：750×90 ≈ 8.318:1（对齐常见 AI 条带）；内容区高 90rpx（= @tab-bar-height）。
+ * 底栏：750×90 ≈ 8.318:1（对齐常见条带比例）；内容区高 90rpx（= @tab-bar-height）。
  * 底部安全区因机而异，**不能**写进图片比例。
  */
 export const FESTIVAL_BANK_SPEC = {

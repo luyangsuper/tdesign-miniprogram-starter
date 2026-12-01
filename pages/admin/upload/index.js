@@ -96,8 +96,8 @@ function typeUi(contentType) {
       ? '封面（可选，列表展示）'
       : '封面（1 张，列表展示）',
     coverTip: coverOptional
-      ? '可不传。不传时自动用预览图或原视频缩略图做列表封面；想自定义再选 1 张。AI 生成文案仍需封面。'
-      : '从相册选 1 张原图，用于列表展示（不压缩）。上传后可用 AI 根据「主题分类 + 封面」生成标题与简介；需要时再开公众号文案。',
+      ? '可不传。不传时自动用预览图或原视频缩略图做列表封面；想自定义再选 1 张。一键生成文案时仍需封面。'
+      : '从相册选 1 张原图，用于列表展示（不压缩）。上传后可根据「主题分类 + 封面」一键生成标题与简介；需要时再开公众号文案。',
     originalsLabel: originalsLabel(type),
     originalsPickLabel: originalsPickLabel(type),
     originalsEmptyText:
@@ -175,7 +175,7 @@ Page({
     scheduleError: '',
     generatingCopy: false,
     pingingProxy: false,
-    /** 默认关：不生成公众号长文，省 token */
+    /** 默认关：不生成公众号长文 */
     aiIncludeArticle: false,
     aiDialogVisible: false,
     aiTitle: '',
@@ -538,10 +538,6 @@ Page({
     return fileID;
   },
 
-  onGoAiSettings() {
-    wx.navigateTo({ url: '/pages/admin/ai/index' });
-  },
-
   async onPingAiProxy() {
     if (this.data.pingingProxy || this.data.generatingCopy) return;
     this.setData({ pingingProxy: true });
@@ -550,12 +546,12 @@ Page({
       const res = await callFunction('generatePackCopy', { action: 'ping' });
       const data = (res && res.data) || {};
       const ok = !!(data.apiOk || data.proxyOk);
-      const tip = data.tip || (ok ? 'AI 正常' : 'AI 异常');
+      const tip = data.tip || (ok ? '文案服务正常' : '文案服务异常');
       wx.showModal({
-        title: ok ? 'AI 连通正常' : 'AI 未就绪',
+        title: ok ? '文案服务正常' : '文案服务未就绪',
         content: `${tip}\n\n${data.name ? `${data.name}\n` : ''}${
-          data.base === 'cloudbase' ? '云开发体验' : `BASE: ${data.base || '-'}`
-        }\n模型: ${data.model || (data.models || []).join(', ') || '-'}\n（以已保存的「当前」配置为准，可在 AI 配置管理）`,
+          data.base === 'cloudbase' ? '云开发体验' : `接口: ${data.base || '-'}`
+        }\n方案: ${data.model || (data.models || []).join(', ') || '-'}\n（以 Web 后台「文案服务」已保存的当前套为准）`,
         showCancel: false,
       });
     } catch (e) {
@@ -586,7 +582,7 @@ Page({
       return;
     }
     this.setData({ generatingCopy: true });
-    wx.showLoading({ title: 'AI 生成中', mask: true });
+    wx.showLoading({ title: '文案生成中', mask: true });
     try {
       const coverFileID = await this.ensureCoverFileID();
       if (!coverFileID) {

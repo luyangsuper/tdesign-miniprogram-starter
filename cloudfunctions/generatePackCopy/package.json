@@ -1,7 +1,7 @@
 {
   "name": "generatePackCopy",
   "version": "1.1.0",
-  "description": "OpenAI 兼容识图生成合集文案；管理端可配置多套 baseURL/Key/模型",
+  "description": "按封面与分类生成合集标题简介；管理端可配置多套接口",
   "main": "index.js",
   "dependencies": {
     "wx-server-sdk": "3.0.5-beta.1"

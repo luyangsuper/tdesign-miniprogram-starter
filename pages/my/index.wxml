@@ -14,7 +14,7 @@
   z-index="{{500}}"
   custom-style="{{navBarStyle}}"
 >
-  <view slot="title" class="my__nav-title" bindtap="onMyTitleTap">我的</view>
+  <view slot="title" class="my__nav-title">我的</view>
 </t-navbar>
 <view class="my">
   <view class="my__profile">

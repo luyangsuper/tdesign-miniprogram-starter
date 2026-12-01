@@ -27,7 +27,7 @@ Page({
     config: {
       count: 1,
     },
-    tags: ['AI绘画', '版权素材', '原创', '风格灵动'],
+    tags: ['创意绘画', '版权素材', '原创', '风格灵动'],
   },
   onLoad() {
     this.setData({ themeStyle: getThemeStyle() });

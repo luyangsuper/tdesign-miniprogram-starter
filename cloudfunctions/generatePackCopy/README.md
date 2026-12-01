@@ -9,8 +9,8 @@
 1. 云开发控制台 → **AI+** → 开通（体验模型免费额度）
 2. 本云函数 `package.json` 使用支持 `cloud.ai()` 的 `wx-server-sdk`（≥ `3.0.5-beta.1`）
 3. 右键本目录 → **上传并部署：云端安装依赖**，超时 **60 秒**
-4. 小程序 **我的** 页连点顶栏「我的」**3 次**进入 AI 配置 → **添加云开发体验** → 点「刷新模型」→ 选识图模型 → 设为当前 → 保存
-5. 点「测试联通」通过后，上传页即可生成
+4. 在 **Web 后台 → AI 配置**（`/qutu/ai`）添加「云开发体验」→「刷新模型」→ 选识图模型 → 设为当前 → 保存
+5. 小程序上传页点「检测 AI 连通性」通过后即可生成
 
 成长计划可抵扣模型（[公告](https://docs.cloudbase.net/ai/ai-inspire-plan-new-models-2026-11)）：
 
@@ -28,13 +28,13 @@
 
 ## 自备 OpenAI 兼容接口
 
-在「AI 配置」添加 baseURL + API Key，加载模型后选用。配置写入 `app_config/ai`。
+在 Web 后台「AI 配置」添加 baseURL + API Key，加载模型后选用。配置写入 `app_config/ai`，小程序与 Web 共用。
 
 ## 云函数 action
 
 | action | 说明 |
 |--------|------|
-| `getConfig` / `saveConfig` | 读写多套配置 |
+| `getConfig` / `saveConfig` | 读写多套配置（Web `/api/qutu/ai` 也可直写库） |
 | `listModels` | 拉模型列表（体验模型返回固定列表） |
 | `ping` | 测试联通 |
 | （默认） | 按当前配置生成文案 |
@@ -47,5 +47,3 @@
 | `DEEPSEEK_API_KEY` / `DEEPSEEK_API_KEYS` | 自备 Key 回退 |
 | `DEEPSEEK_MODEL` / `DEEPSEEK_MODELS` | 模型回退 |
 | `DEEPSEEK_API_BASE` | 默认 `https://api.deepseek.com` |
-
-无自备 Key 且未保存过配置时，默认回退为「云开发体验模型」。

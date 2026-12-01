@@ -69,7 +69,7 @@ function isNetworkBlocked(err) {
 
 function networkBlockedError(base) {
   const err = new Error(
-    `云函数无法访问 AI API（${base || '-'}）。请检查 baseURL、API Key，或换一套可用配置`,
+    `云函数无法访问文案接口（${base || '-'}）。请检查 baseURL、API Key，或换一套可用配置`,
   );
   err.code = 'AI_BLOCKED';
   return err;
@@ -142,7 +142,7 @@ function httpsJson(url, body, timeoutMs, headers) {
     try {
       json = res.text ? JSON.parse(res.text) : {};
     } catch (e) {
-      throw new Error(`AI 响应非 JSON：${String(res.text || '').slice(0, 120)}`);
+      throw new Error(`文案服务响应异常：${String(res.text || '').slice(0, 120)}`);
     }
     if (res.statusCode >= 200 && res.statusCode < 300) {
       return json;
@@ -224,7 +224,7 @@ async function fetchCloudbaseModels() {
       models,
       modelOptions: cloudbaseModelOptions(models),
       visionModels: CLOUDBASE_VISION_MODELS.slice(),
-      tip: `已刷新成长计划 ${models.length} 个模型。识图可用：${CLOUDBASE_VISION_MODELS.join(' / ')}`,
+      tip: `已刷新成长计划 ${models.length} 个方案。支持看图：${CLOUDBASE_VISION_MODELS.join(' / ')}`,
     },
   };
 }
@@ -310,12 +310,12 @@ async function pingCloudbase(cred) {
         tip: apiOk
           ? `云开发体验模型连通正常（${modelName}）。${
               CLOUDBASE_VISION_MODELS.includes(modelName)
-                ? '当前模型支持识图，可用于封面生成'
+                ? '当前方案支持看图，可用于封面生成'
                 : `注意：${modelName} 不支持图片，封面生成会自动改用 ${CLOUDBASE_VISION_MODELS.join(
                     ' / ',
                   )}`
             }`
-          : `调用返回异常：${String((result && result.error) || '无文本').slice(0, 120)}。请确认控制台已开通 AI+ / 成长计划体验模型`,
+          : `调用返回异常：${String((result && result.error) || '无文本').slice(0, 120)}。请确认控制台已开通成长计划体验能力`,
         bodyOk: apiOk,
       },
     };
@@ -323,7 +323,7 @@ async function pingCloudbase(cred) {
     return {
       ok: false,
       code: e.code || 'PING_FAIL',
-      message: `云开发体验模型不可用：${e.message || e}。请确认：1) 控制台开通 AI+；2) 属于小程序成长计划/已开体验模型；3) 已升级并部署 generatePackCopy`,
+      message: `云开发体验不可用：${e.message || e}。请确认：1) 控制台已开通成长计划体验；2) 已开体验模型；3) 已升级并部署 generatePackCopy`,
       data: {
         base: 'cloudbase',
         hasKeys: true,
@@ -346,7 +346,7 @@ async function pingApi(doc, event = {}) {
     return {
       ok: false,
       code: 'NO_CONFIG',
-      message: '尚未配置 AI：可添加「云开发体验模型」或填写自备 baseURL / API Key',
+      message: '尚未配置文案服务：可添加「云开发体验」或填写自备 baseURL / API Key',
       data: { base: '', hasKeys: false },
     };
   }
@@ -409,7 +409,7 @@ async function pingApi(doc, event = {}) {
     return {
       ok: false,
       code: 'PING_FAIL',
-      message: `无法访问 AI API（${base}）：${e.message || e}`,
+      message: `无法访问文案接口（${base}）：${e.message || e}`,
       data: {
         base,
         hasKeys: !!cred.apiKey,
@@ -499,7 +499,7 @@ ${typeName}
 【主题分类（角色/系列名以它为准，禁止改成别的 IP）】
 ${theme}
 
-【识图要求 · 很重要】
+【看图要求 · 很重要】
 - 先描述封面里实际看到的内容：角色外观、表情情绪、动作姿势、道具、分镜格子里的文字、配色与画风。
 - 角色名用主题「${theme}」；若封面有多格表情，抓住 1～2 个最醒目的场面或梗来写标题。
 - ${typeHint}
@@ -580,7 +580,7 @@ async function callCloudbaseOnce(
     const err = new Error(
       typeof result.error === 'string'
         ? result.error
-        : (result.error && result.error.message) || '云开发 AI 调用失败',
+        : (result.error && result.error.message) || '云开发文案服务调用失败',
     );
     err.retryable = /quota|rate|limit|并发|busy/i.test(err.message);
     throw err;
@@ -630,14 +630,14 @@ function modelsForProvider(provider) {
   if (!provider) return DEFAULT_MODELS.slice();
   const preferred = String(provider.model || '').trim();
   let list = normalizeModels(provider.models || []);
-  // 封面识图：云开发体验优先保证走支持图片的模型
+  // 封面看图：云开发体验优先保证走支持图片的方案
   if (isCloudbaseProvider(provider)) {
     const vision = CLOUDBASE_VISION_MODELS.slice();
     const visionSet = new Set(vision);
     if (preferred && visionSet.has(preferred)) {
       list = [preferred, ...vision.filter((m) => m !== preferred)];
     } else if (preferred && !visionSet.has(preferred)) {
-      // 选了纯文本模型：先试识图模型，再回退用户所选（避免静默不看图）
+      // 选了纯文本方案：先试看图方案，再回退用户所选（避免静默不看图）
       list = [...vision, preferred, ...list.filter((m) => m !== preferred && !visionSet.has(m))];
     } else {
       list = normalizeModels([...vision, ...list]);
@@ -663,14 +663,14 @@ async function callWithFailover(
   const cloudbase = isCloudbaseProvider(active);
   if (!active || (!cloudbase && !active.apiKey)) {
     const err = new Error(
-      '未配置可用 AI：请管理员在「我的」顶栏连点「我的」3 次进入 AI 配置，添加「云开发体验模型」或自备 Key 后再用',
+      '未配置文案服务：请管理员在 Web 后台「文案服务」添加「云开发体验」或自备 Key 后再用',
     );
     err.code = 'NO_KEY';
     throw err;
   }
   const models = modelsForProvider(active);
   if (!models.length) {
-    const err = new Error('未选择模型：请先刷新模型列表并选择一个识图模型后保存');
+    const err = new Error('未选择方案：请先在 Web 后台刷新列表并选择支持看图的方案后保存');
     err.code = 'NO_MODEL';
     throw err;
   }
@@ -731,7 +731,7 @@ async function callWithFailover(
       ? cloudbase
         ? '体验模型限流或并发已满（环境约 5 路），请稍后重试'
         : '余额不足或触发限流，请到对应平台充值后再试'
-      : (lastErr && lastErr.message) || 'AI 调用失败';
+      : (lastErr && lastErr.message) || '文案生成失败';
   const err = new Error(tip);
   err.code = (lastErr && lastErr.code) || 'GEN_FAIL';
   throw err;
@@ -760,7 +760,7 @@ async function handleSaveConfig(event, openid) {
   const saved = await saveAiDoc(db, next, { openid });
   return {
     ok: true,
-    message: 'AI 配置已保存',
+    message: '文案服务配置已保存',
     data: publicAiDoc(saved),
   };
 }
@@ -781,7 +781,7 @@ async function handleSetActive(event, openid) {
   );
   return {
     ok: true,
-    message: '已切换当前 AI 配置',
+    message: '已切换当前文案服务配置',
     data: publicAiDoc(saved),
   };
 }

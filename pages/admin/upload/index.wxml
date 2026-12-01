@@ -140,7 +140,7 @@
     <view wx:if="{{coverFiles.length}}" class="upload-page__notify-row upload-page__ai-opt">
       <view class="upload-page__notify-text">
         <text class="upload-page__notify-label">同时生成公众号文案</text>
-        <text class="upload-page__ai-opt-tip">关闭可省 token，默认只出标题与简介</text>
+        <text class="upload-page__ai-opt-tip">关闭后只出标题与简介，更快更省</text>
       </view>
       <t-switch
         value="{{aiIncludeArticle}}"
@@ -158,7 +158,7 @@
       icon="{{generatingCopy ? '' : 'tips'}}"
       loading="{{generatingCopy}}"
       disabled="{{generatingCopy || submitting || loadingPack}}"
-      content="{{generatingCopy ? 'AI 生成中…' : (aiIncludeArticle ? '生成标题/简介/公众号文案' : '生成标题与简介')}}"
+      content="{{generatingCopy ? '文案生成中…' : (aiIncludeArticle ? '一键生成标题/简介/公众号文案' : '一键生成标题与简介')}}"
       bind:tap="onGenerateCopy"
     />
     <t-button
@@ -169,18 +169,8 @@
       block
       loading="{{pingingProxy}}"
       disabled="{{pingingProxy || generatingCopy}}"
-      content="检测 AI 连通性"
+      content="检测文案服务"
       bind:tap="onPingAiProxy"
-    />
-    <t-button
-      t-class="upload-page__ai-btn"
-      theme="default"
-      variant="text"
-      size="small"
-      block
-      disabled="{{generatingCopy}}"
-      content="去 AI 配置"
-      bind:tap="onGoAiSettings"
     />
   </view>
 
@@ -479,7 +469,7 @@
 
   <t-dialog
     visible="{{aiDialogVisible}}"
-    title="AI 文案已生成"
+    title="文案已生成"
     confirm-btn="填入标题与简介"
     cancel-btn="关闭"
     bind:confirm="onApplyAiCopy"
