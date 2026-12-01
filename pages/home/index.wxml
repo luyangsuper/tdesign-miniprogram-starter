@@ -372,8 +372,16 @@
                         <view class="home__pack-row-title-wrap">
                           <view
                             wx:if="{{selectMode}}"
-                            class="home__pack-row-check {{selectedMap[item.pack._id] ? 'is-on' : ''}}"
-                          />
+                            class="home__pack-row-check"
+                            aria-hidden="true"
+                          >
+                            <kubai-icon
+                              name="{{selectedMap[item.pack._id] ? 'check-circle-filled' : 'circle'}}"
+                              size="36rpx"
+                              color="{{selectedMap[item.pack._id] ? themeBrand : 'rgba(148,163,184,0.95)'}}"
+                              motion="{{false}}"
+                            />
+                          </view>
                           <text class="home__pack-row-title">{{item.pack.title}}</text>
                           <view
                             wx:if="{{item.pack.categoryName}}"

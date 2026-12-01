@@ -565,8 +565,9 @@
     transform: scale(0.985);
   }
 
+  /* 选中态只靠勾选框，不加描边，避免整卡一圈绿边 */
   &__pack-row--selected {
-    box-shadow: 0 0 0 2rpx var(--td-brand-color);
+    box-shadow: 0 4rpx 16rpx rgba(15, 23, 42, 0.04);
   }
 
   &__pack-row--disabled {
@@ -669,18 +670,19 @@
     flex: 1;
   }
 
+  /* 与合集详情 / pack-card 多选勾一致：浅底 + 主题色勾 */
   &__pack-row-check {
-    width: 32rpx;
-    height: 32rpx;
+    width: 40rpx;
+    height: 40rpx;
     border-radius: 50%;
-    border: 2rpx solid var(--td-component-border);
     box-sizing: border-box;
     flex-shrink: 0;
-
-    &.is-on {
-      border-color: var(--td-brand-color);
-      background: var(--td-brand-color);
-    }
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(255, 255, 255, 0.92);
+    box-shadow: 0 2rpx 8rpx rgba(0, 0, 0, 0.08);
+    line-height: 1;
   }
 
   &__pack-row-title {

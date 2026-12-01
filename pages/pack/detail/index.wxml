@@ -308,15 +308,16 @@
               catchtap="onCoverTap"
               catchlongpress="onBlockPreview"
             />
+            <!-- 未选中不显示圈，避免挡图；选中后再出现勾选 -->
             <view
-              wx:if="{{downloadReady && item.selectable}}"
+              wx:if="{{downloadReady && item.selectable && item.selected}}"
               class="detail__slot-check"
               aria-hidden="true"
             >
               <kubai-icon
-                name="{{item.selected ? 'check-circle-filled' : 'circle'}}"
+                name="check-circle-filled"
                 size="40rpx"
-                color="{{item.selected ? themeBrand : 'rgba(255,255,255,0.92)'}}"
+                color="{{themeBrand}}"
               />
             </view>
           </view>
