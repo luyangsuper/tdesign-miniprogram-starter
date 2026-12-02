@@ -19,6 +19,7 @@
 | `animatemojis-community` | 社区 `ae-*`（sitemap hashed CDN） |
 | `meme-api` | [萌芽 meme-api](https://github.com/shumengya/meme-api)（≈2648；`meme.smyhub.com`；**CC BY-NC-SA 4.0**，本源免费） |
 | `particlefx` | [ParticleFX](https://particlefx.studio) 粒子特效动图（一效果一条，颜色在 `meta.variants`；**4 积分**） |
+| `pvfx` | [PVFX Foundry](https://nerijs.itch.io/pvfx-foundry) 像素特效（精灵表 → **gifski q=100** GIF；颜色在 `meta.variants`；**CC0**；**4 积分**） |
 | `chinesebqb` | [ChineseBQB](https://github.com/zhaoolee/ChineseBQB) 中文表情包博物馆（115 主题 / ≈5887；开放 catalog CDN；原素材许可不统一） |
 
 ### 与官方 [Noto Emoji Files](https://googlefonts.github.io/noto-emoji-files/) 的关系
@@ -84,6 +85,11 @@ npm run library:upload -- --mode meme --concurrency 8
 npm run library:upload:particlefx -- --limit 2
 npm run library:upload:particlefx -- --resume
 npm run library:upload:particlefx -- --only-slug drifting-embers-overlay
+
+# PVFX Foundry（先解压 zip 到 scripts/library-import/out/pvfx/foundry；gifski 高清）
+npm run library:upload:pvfx -- --limit 2
+npm run library:upload:pvfx -- --resume
+npm run library:upload:pvfx -- --only-id impacts/hit-spark
 
 # ChineseBQB（开放 catalog，先试跑再全量；可 --category 罗翔 / --fresh 刷新索引）
 npm run library:upload:chinesebqb -- --dry --limit 5
