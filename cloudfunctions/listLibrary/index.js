@@ -507,35 +507,137 @@ function shuffleInPlace(arr) {
 }
 
 /**
- * 首页「发现更多有趣素材」右侧：每次打开随机抽几张素材预览
+ * 动图预览：只要 gif；有 png/jpg 的 webp 当静图旁路，不拿来当 banner。
+ * （经典动态常带 Noto 3D png，必须强制 gif）
+ */
+function pickAnimPreviewRef(item) {
+  if (!item) return '';
+  const files = item.files || {};
+  const gif = String(files.gif || '').trim();
+  if (gif) return gif;
+  return '';
+}
+
+/** 动图收费源：costs.anim>0；未写 costs 视为走全局付费默认；显式 anim=0 为免费源 */
+function isPaidAnimSource(row) {
+  if (!row) return false;
+  if (row.enabled === false || row.status === 'draft') return false;
+  if (row.hubHidden === true) return false;
+  const id = String(row.id || row._id || '').trim();
+  if (!id || id === SOURCE_JINRI) return false;
+  const costs = normalizeSourceCosts(row.costs);
+  if (!costs) return true;
+  return Number(costs.anim) > 0;
+}
+
+async function listPaidAnimSourceIds() {
+  let rows = [];
+  try {
+    const res = await db
+      .collection('lib_sources')
+      .where({ enabled: true, status: 'published' })
+      .limit(50)
+      .get();
+    rows = res.data || [];
+  } catch (e) {
+    rows = [];
+  }
+  const ids = rows
+    .filter((s) => isPaidAnimSource(s))
+    .map((s) => String(s.id || s._id || '').trim())
+    .filter(Boolean);
+  return shuffleInPlace(ids);
+}
+
+/** 从单源随机捞一条带 gif 的条目 */
+async function sampleAnimItemFromSource(sourceId, want = 8) {
+  const sid = String(sourceId || '').trim();
+  if (!sid) return [];
+  const batch = Math.max(12, Math.min(40, want * 6));
+  let skip = 0;
+  try {
+    const snap = await db.collection('lib_sources').doc(sid).get();
+    const total = Math.max(0, Number((snap.data && snap.data.itemCount) || 0));
+    if (total > batch) {
+      skip = Math.floor(Math.random() * (total - batch + 1));
+    }
+  } catch (e) {
+    skip = 0;
+  }
+  let rows = [];
+  try {
+    let q = db
+      .collection('lib_items')
+      .where({ sourceId: sid, status: 'published' });
+    if (skip > 0) q = q.skip(skip);
+    const res = await q.limit(batch).get();
+    rows = res.data || [];
+  } catch (e) {
+    try {
+      const res = await db
+        .collection('lib_items')
+        .where({ sourceId: sid, status: 'published' })
+        .limit(batch)
+        .get();
+      rows = res.data || [];
+    } catch (e2) {
+      rows = [];
+    }
+  }
+  const withGif = rows.filter((r) => pickAnimPreviewRef(r));
+  return shuffleInPlace(withGif);
+}
+
+/**
+ * 首页「发现更多有趣素材」右侧：
+ * 从收费素材库分层抽动图（gif），尽量每个源一张；静图源/免费源不参与
  * @param {{ limit?: number }} event
  */
 async function randomPreviews(event = {}) {
   const limit = Math.max(1, Math.min(6, Math.floor(Number(event.limit) || 3)));
-  const fetchLimit = Math.max(48, limit * 24);
-  let rows = [];
-  try {
-    const res = await db
-      .collection('lib_items')
-      .where({ status: 'published' })
-      .limit(fetchLimit)
-      .get();
-    rows = res.data || [];
-  } catch (e) {
-    console.warn('[listLibrary] randomPreviews', e.message || e);
-    return { urls: [] };
+  const sourceIds = await listPaidAnimSourceIds();
+  if (!sourceIds.length) {
+    return { urls: [], slots: [] };
   }
-  shuffleInPlace(rows);
-  const cloudIds = [];
-  const https = [];
-  const seen = new Set();
-  for (let i = 0; i < rows.length && cloudIds.length + https.length < limit * 2; i += 1) {
-    const ref = String(pickPreviewRef(rows[i]) || '').trim();
-    if (!ref || seen.has(ref)) continue;
-    seen.add(ref);
-    if (isHttpUrl(ref)) https.push(ref);
-    else cloudIds.push(ref);
+
+  const pickedRefs = [];
+  const seenRef = new Set();
+  const usedSources = new Set();
+
+  const tryPickFrom = async (sid) => {
+    if (pickedRefs.length >= limit) return;
+    const items = await sampleAnimItemFromSource(sid, 4);
+    for (let i = 0; i < items.length; i += 1) {
+      const ref = pickAnimPreviewRef(items[i]);
+      if (!ref || seenRef.has(ref)) continue;
+      seenRef.add(ref);
+      pickedRefs.push({ ref, sourceId: sid });
+      usedSources.add(sid);
+      return;
+    }
+  };
+
+  // 先尽量「一源一张」
+  for (let i = 0; i < sourceIds.length && pickedRefs.length < limit; i += 1) {
+    // eslint-disable-next-line no-await-in-loop
+    await tryPickFrom(sourceIds[i]);
   }
+
+  // 不够再从已成功的收费源补
+  if (pickedRefs.length < limit) {
+    const refill = shuffleInPlace(
+      sourceIds.filter((id) => usedSources.has(id)),
+    );
+    for (let i = 0; i < refill.length && pickedRefs.length < limit; i += 1) {
+      // eslint-disable-next-line no-await-in-loop
+      await tryPickFrom(refill[i]);
+    }
+  }
+
+  const cloudIds = pickedRefs
+    .map((x) => x.ref)
+    .filter((r) => r && !isHttpUrl(r));
+  const https = pickedRefs.map((x) => x.ref).filter((r) => isHttpUrl(r));
   const urlMap = await resolveTempUrls(cloud, cloudIds);
   const slots = [];
   const pushSlot = (url, fileId) => {
