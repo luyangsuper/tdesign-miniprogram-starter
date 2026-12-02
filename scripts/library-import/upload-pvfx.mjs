@@ -9,10 +9,12 @@
  *   node scripts/library-import/upload-pvfx.mjs --only-category fire
  *   node scripts/library-import/upload-pvfx.mjs --dir "D:/path/to/foundry"
  *   node scripts/library-import/upload-pvfx.mjs --skip-encode   # 只用本地已转好的 GIF
+ *   node scripts/library-import/upload-pvfx.mjs --reencode      # 强制重转 GIF 并重传（修循环等）
  *   node scripts/library-import/upload-pvfx.mjs --dry
  *
  * 需要：.env 里 TCB_ENV / TCB_SECRET_ID / TCB_SECRET_KEY
  * 画质：gifski quality=100 + 最近邻整数放大，尽量保像素风
+ * 循环：素材库预览默认无限循环（--once 才保留原版 one-shot）
  */
 
 import fs from 'fs';
@@ -96,6 +98,9 @@ function parseArgs(argv) {
     resume: true,
     skipEncode: false,
     skipUpload: false,
+    reencode: false,
+    /** 默认无限循环；true 时按 pack.json loop 保留 one-shot */
+    respectOnce: false,
     dry: false,
     onlyId: '',
     onlyCategory: '',
@@ -109,6 +114,8 @@ function parseArgs(argv) {
     else if (a === '--no-resume') out.resume = false;
     else if (a === '--skip-encode') out.skipEncode = true;
     else if (a === '--skip-upload') out.skipUpload = true;
+    else if (a === '--reencode') out.reencode = true;
+    else if (a === '--once') out.respectOnce = true;
     else if (a === '--dry') out.dry = true;
     else if (a === '--only-id') out.onlyId = String(argv[++i] || '').trim();
     else if (a === '--only-category')
@@ -116,6 +123,7 @@ function parseArgs(argv) {
     else if (a === '--dir') out.dir = String(argv[++i] || '').trim();
     else if (a === '--scale') out.scale = Math.max(1, Number(argv[++i]) || 0);
   }
+  if (out.reencode) out.resume = false;
   return out;
 }
 
@@ -213,7 +221,8 @@ async function sheetToGif({
   }
 
   const encode = await getGifskiEncode();
-  // repeat: <0 无限循环；0 = 只播一遍（与 utils/gifskiEncode 注释一致）
+  // gifski：repeat <0 无限循环；>=0 有限次（0=只播一遍）
+  // 素材库预览默认一律循环，避免受击/爆炸等 one-shot 播完就停
   const repeat = loop ? -1 : 0;
   const gif = await encode({
     frames,
@@ -462,7 +471,7 @@ async function main() {
       const frameH = Math.max(1, Number(size[1]) || 64);
       const frameCount = Math.max(1, Number(effect.frames) || 1);
       const frameMs = Math.max(20, Number(effect.frame_ms) || 80);
-      const loop = !!effect.loop;
+      const loop = args.respectOnce ? !!effect.loop : true;
       const jobs = collectColorJobs(effect);
       if (!jobs.length) {
         console.warn(`[pvfx]   skip（无 lit/grid sheet）`);
@@ -472,13 +481,14 @@ async function main() {
 
       const effectGifDir = path.join(GIF_DIR, slug);
       fs.mkdirSync(effectGifDir, { recursive: true });
-      const variants = { ...(prev.variants || {}) };
+      const variants = args.reencode ? {} : { ...(prev.variants || {}) };
       const colorKeys = [];
 
       for (const job of jobs) {
         colorKeys.push(job.key);
         const dest = path.join(effectGifDir, `${job.key}.gif`);
         const already =
+          !args.reencode &&
           args.resume &&
           fs.existsSync(dest) &&
           fs.statSync(dest).size > 800 &&
@@ -487,13 +497,14 @@ async function main() {
 
         if (!args.skipEncode) {
           if (
+            !args.reencode &&
             args.resume &&
             fs.existsSync(dest) &&
             fs.statSync(dest).size > 800 &&
             (args.skipUpload || already)
           ) {
             console.log(`[pvfx]   gif ${job.key} (resume local)`);
-          } else if (!(args.resume && already && fs.existsSync(dest))) {
+          } else if (args.reencode || !(args.resume && already && fs.existsSync(dest))) {
             const sheetPath = litGridSheet(foundryRoot, job.sheetRel);
             // eslint-disable-next-line no-await-in-loop
             const enc = await sheetToGif({
@@ -513,7 +524,7 @@ async function main() {
         }
 
         if (!args.skipUpload && !args.dry && app) {
-          if (args.resume && variants[job.key]?.gif) {
+          if (!args.reencode && args.resume && variants[job.key]?.gif) {
             continue;
           }
           if (!fs.existsSync(dest)) {

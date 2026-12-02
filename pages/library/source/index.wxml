@@ -61,7 +61,7 @@
       </view>
     </scroll-view>
 
-    <view wx:if="{{sourceId === 'particlefx'}}" class="lib-src__bg-bar">
+    <view wx:if="{{showFxStage}}" class="lib-src__bg-bar">
       <text class="lib-src__bg-bar-label">预览底</text>
       <view class="lib-src__bg-bar-tags">
         <t-check-tag
@@ -162,9 +162,9 @@
             hover-start-time="20"
             hover-stay-time="80"
           >
-            <view class="lib-src__thumb-wrap {{sourceId === 'particlefx' ? 'lib-src__thumb-wrap--stage' : ''}}">
+            <view class="lib-src__thumb-wrap {{showFxStage ? 'lib-src__thumb-wrap--stage' : ''}}">
               <view
-                wx:if="{{sourceId === 'particlefx'}}"
+                wx:if="{{showFxStage}}"
                 class="lib-src__stage-bg lib-src__stage-bg--{{previewBg}}"
               />
               <smart-image
@@ -214,7 +214,7 @@
   <view class="lib-src__sheet" wx:if="{{activeItem}}">
     <view class="lib-src__sheet-preview">
       <view
-        wx:if="{{sourceId === 'particlefx'}}"
+        wx:if="{{showFxStage}}"
         class="lib-src__stage-bg lib-src__stage-bg--{{previewBg}}"
       />
       <smart-image
@@ -234,6 +234,23 @@
     <view class="lib-src__sheet-title">{{activeItem.name}}</view>
     <view class="lib-src__sheet-sub" wx:if="{{activeItem.externalKey}}">
       {{activeItem.externalKey}}
+    </view>
+
+    <view wx:if="{{showFxStage}}" class="lib-src__bg-bar lib-src__bg-bar--sheet">
+      <text class="lib-src__bg-bar-label">预览底</text>
+      <view class="lib-src__bg-bar-tags">
+        <t-check-tag
+          wx:for="{{previewBgOptions}}"
+          wx:key="id"
+          size="small"
+          shape="round"
+          variant="light"
+          content="{{item.label}}"
+          checked="{{previewBg === item.id}}"
+          data-id="{{item.id}}"
+          bind:change="onPreviewBgTap"
+        />
+      </view>
     </view>
 
     <view class="lib-src__formats" wx:if="{{formatOptions.length > 1}}">

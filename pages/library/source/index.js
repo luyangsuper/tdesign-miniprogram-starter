@@ -63,9 +63,17 @@ const SOURCE_TITLE_HINT = {
   'sticker-ext': '精选聊天表情',
   chinesebqb: '中文表情包博物馆',
   particlefx: '粒子特效素材',
+  pvfx: '像素特效素材',
   /** 全部列表顶栏：与首页「今日趣图」入口区分 */
   jinri: '全部趣图',
 };
+
+/** 列表/弹层可切换预览底（特效 GIF 常带黑底） */
+const FX_STAGE_SOURCE_IDS = new Set(['particlefx', 'pvfx']);
+
+function isFxStageSource(sourceId) {
+  return FX_STAGE_SOURCE_IDS.has(String(sourceId || '').trim());
+}
 
 const COLOR_LABEL_ZH = {
   original: '原色',
@@ -176,8 +184,10 @@ Page({
     nativeAdUnitId: '',
     showGridAds: false,
     gridAdEvery: 12,
-    /** 管理员 + particlefx：氛围配置条 */
+    /** 管理员 + particlefx：氛围配置条（像素特效走 Web 后台设氛围） */
     showMoodAdmin: false,
+    /** 特效源列表/弹层预览底切换 */
+    showFxStage: false,
     moodRows: [],
     moodOverlays: {},
     moodLoading: false,
@@ -186,7 +196,7 @@ Page({
     moodAssignHint: '',
     moodViewVisible: false,
     moodView: null,
-    /** 预览底：仅 particlefx（列表/氛围/弹层）；其他素材库不跟此联动 */
+    /** 预览底：特效源（particlefx / pvfx） */
     previewBg: 'dark',
     previewBgOptions: [
       { id: 'light', label: '浅色' },
@@ -267,6 +277,7 @@ Page({
     this.setData({
       sourceId,
       hideGroups: sourceId === 'jinri',
+      showFxStage: isFxStageSource(sourceId),
       sourceTitle: SOURCE_TITLE_HINT[sourceId] || '素材',
       // 必须用 navBarStyle（含 padding-top + 栏高），勿把整段 navHeight 写进 --td-navbar-height
       navBarStyle: nav.navBarStyle || '',
