@@ -58,6 +58,7 @@ const PAGE_SIZE = 40;
 const SOURCE_TITLE_HINT = {
   animatemojis: '经典动态表情',
   'fluent-emoji': '立体动态表情',
+  fluentui: '微软 Fluent 表情',
   'animatemojis-community': '趣味反应表情',
   'meme-api': '萌芽表情包',
   'sticker-ext': '精选聊天表情',

@@ -8,6 +8,7 @@ const _ = db.command;
 
 const SOURCE_ANIMATE = 'animatemojis';
 const SOURCE_FLUENT = 'fluent-emoji';
+const SOURCE_FLUENTUI = 'fluentui';
 const SOURCE_COMMUNITY = 'animatemojis-community';
 const SOURCE_MEME = 'meme-api';
 /** 今日趣图：首页横滑专用源，素材库 Hub 默认隐藏 */
@@ -17,6 +18,7 @@ const SOURCE_JINRI = 'jinri';
 const EMOJI_GROUP_SOURCE_IDS = new Set([
   SOURCE_ANIMATE,
   SOURCE_FLUENT,
+  SOURCE_FLUENTUI,
   SOURCE_COMMUNITY,
 ]);
 
@@ -49,6 +51,15 @@ const SOURCE_SEEDS = [
     desc: '偏写实立体风格，人物动作更生动',
     formatsDefault: ['gif', 'webp'],
     sort: 20,
+  },
+  {
+    id: SOURCE_FLUENTUI,
+    title: '微软 Fluent 表情',
+    subtitle: '3D',
+    desc: '微软 Fluent 立体静图 · MIT',
+    formatsDefault: ['png'],
+    sort: 25,
+    costs: { anim: 2, static: 2 },
   },
   {
     id: SOURCE_COMMUNITY,

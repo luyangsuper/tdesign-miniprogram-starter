@@ -120,6 +120,7 @@ scripts/library-import/out/sticker-ext*/
 scripts/library-import/out/pack-mood/
 scripts/library-import/out/particlefx/
 scripts/library-import/out/pvfx/
+scripts/library-import/out/fluentui/
 scripts/avatar-frames/out/
 scripts/library-import/out/**/*-extract/
 scripts/library-import/out/**/*-unpack/

@@ -16,6 +16,7 @@
 | --- | --- |
 | `animatemojis` | Google Noto（经 AnimateMojis API ≈720；底层多为 `fonts.gstatic.com/.../notoemoji/`） |
 | `fluent-emoji` | Microsoft Fluent Animated（sitemap + 稳定 `/emojis/fluent/{slug}.gif`） |
+| `fluentui` | [Microsoft Fluent Emoji](https://github.com/microsoft/fluentui-emoji) 官方 3D PNG（MIT；仅 Default 肤色） |
 | `animatemojis-community` | 社区 `ae-*`（sitemap hashed CDN） |
 | `meme-api` | [萌芽 meme-api](https://github.com/shumengya/meme-api)（≈2648；`meme.smyhub.com`；**CC BY-NC-SA 4.0**，本源免费） |
 | `particlefx` | [ParticleFX](https://particlefx.studio) 粒子特效动图（一效果一条，颜色在 `meta.variants`；**4 积分**） |
@@ -90,6 +91,12 @@ npm run library:upload:particlefx -- --only-slug drifting-embers-overlay
 npm run library:upload:pvfx -- --limit 2
 npm run library:upload:pvfx -- --resume
 npm run library:upload:pvfx -- --only-id impacts/hit-spark
+
+# Microsoft Fluent Emoji 官方 3D（GitHub MIT；可断点续传）
+npm run library:upload:fluentui -- --dry --limit 5
+npm run library:upload:fluentui -- --limit 30 --concurrency 8
+npm run library:upload:fluentui -- --resume
+npm run library:upload:fluentui -- --fresh   # 重拉 GitHub 目录树
 
 # ChineseBQB（开放 catalog，先试跑再全量；可 --category 罗翔 / --fresh 刷新索引）
 npm run library:upload:chinesebqb -- --dry --limit 5

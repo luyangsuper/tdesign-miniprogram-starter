@@ -87,6 +87,12 @@ export const LIB_SOURCE_PRESENTATION = {
     desc: '偏写实立体风格，人物动作更生动',
     thumbs: ['🙂', '👋', '🚀', '🐱'],
   },
+  fluentui: {
+    title: '微软 Fluent 表情',
+    badge: '3D',
+    desc: '微软 Fluent 立体静图，适合聊天和合集封面',
+    thumbs: ['😀', '👋', '🚀', '🐱'],
+  },
   [LIB_SOURCE_COMMUNITY]: {
     title: '趣味反应表情',
     badge: '梗图',
