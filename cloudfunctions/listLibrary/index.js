@@ -518,6 +518,9 @@ function pickAnimPreviewRef(item) {
   return '';
 }
 
+/** 特效类源：首页 banner 不抽（黑底粒子/像素特效与表情入口气质不符） */
+const FX_BANNER_EXCLUDE_IDS = new Set(['particlefx', 'pvfx']);
+
 /** 动图收费源：costs.anim>0；未写 costs 视为走全局付费默认；显式 anim=0 为免费源 */
 function isPaidAnimSource(row) {
   if (!row) return false;
@@ -525,6 +528,7 @@ function isPaidAnimSource(row) {
   if (row.hubHidden === true) return false;
   const id = String(row.id || row._id || '').trim();
   if (!id || id === SOURCE_JINRI) return false;
+  if (FX_BANNER_EXCLUDE_IDS.has(id)) return false;
   const costs = normalizeSourceCosts(row.costs);
   if (!costs) return true;
   return Number(costs.anim) > 0;
