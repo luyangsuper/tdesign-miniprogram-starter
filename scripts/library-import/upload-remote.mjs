@@ -24,6 +24,7 @@ import https from 'https';
 import http from 'http';
 import crypto from 'crypto';
 import { fileURLToPath } from 'url';
+import { makeListThumbWebp } from './make-list-thumb.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '../..');
@@ -215,6 +216,26 @@ async function uploadBuffer(app, buf, cloudPath) {
     fileContent: buf,
   });
   return result.fileID || result.fileId || '';
+}
+
+/**
+ * 有 gif/webp/png 时补 files.listThumb（列表专用小 WebP）
+ * @returns {Promise<Record<string, string>>}
+ */
+async function ensureListThumbFile(app, files, cloudDir, stem, sourceBuf) {
+  const next = { ...(files || {}) };
+  if (next.listThumb) return next;
+  let buf = sourceBuf;
+  if (!buf) return next;
+  try {
+    const thumb = await makeListThumbWebp(buf, { animated: true });
+    const cloudPath = `${cloudDir}/${stem}.list.webp`;
+    const fileID = await uploadBuffer(app, thumb, cloudPath);
+    if (fileID) next.listThumb = fileID;
+  } catch (e) {
+    console.warn(`[listThumb] ${stem}`, (e && e.message) || e);
+  }
+  return next;
 }
 
 async function mapPool(items, concurrency, worker) {
@@ -611,7 +632,14 @@ async function runMeme(app, args) {
         return;
       }
 
-      const files = { ...prevFiles, [row.fmt]: fileID };
+      let files = { ...prevFiles, [row.fmt]: fileID };
+      files = await ensureListThumbFile(
+        app,
+        files,
+        `library/${MEME_SOURCE.id}/${row.groupKey}`,
+        row.stem || row.externalKey,
+        buf,
+      );
       const name = `${row.categoryName} ${row.stem}`;
       const now = Date.now();
       const data = {
@@ -621,7 +649,8 @@ async function runMeme(app, args) {
         externalKey: row.externalKey,
         name,
         tags: [row.categoryName, row.stem, 'meme-api'].filter(Boolean).slice(0, 12),
-        previewFileID: files.webp || files.gif || files.png || '',
+        previewFileID:
+          files.listThumb || files.webp || files.gif || files.png || '',
         previewUrl: '',
         files,
         meta: {
@@ -744,9 +773,10 @@ async function runNoto(app, args) {
         return;
       }
 
-      const files = { ...prevFiles };
+      let files = { ...prevFiles };
       let got3d = !!prevMeta.noto3d;
       let softFail = 0;
+      let listThumbSrc = null;
       for (const spec of need) {
         try {
           // eslint-disable-next-line no-await-in-loop
@@ -761,6 +791,8 @@ async function runNoto(app, args) {
           if (fileID) {
             files[spec.fmt] = fileID;
             if (spec.threeD) got3d = true;
+            if (spec.fmt === 'gif' || spec.fmt === 'webp') listThumbSrc = buf;
+            else if (spec.threeD && !listThumbSrc) listThumbSrc = buf;
           } else {
             softFail += 1;
           }
@@ -779,6 +811,17 @@ async function runNoto(app, args) {
         // 部分格式缺失仍入库，后续可再补
       }
 
+      if (listThumbSrc) {
+        // eslint-disable-next-line no-await-in-loop
+        files = await ensureListThumbFile(
+          app,
+          files,
+          `library/${ANIMATE_SOURCE.id}/${cp}`,
+          cp,
+          listThumbSrc,
+        );
+      }
+
       const now = Date.now();
       const data = {
         sourceId: ANIMATE_SOURCE.id,
@@ -787,7 +830,8 @@ async function runNoto(app, args) {
         externalKey: cp,
         name: zhName,
         tags: [zhName, enName, cp].filter(Boolean).slice(0, 12),
-        previewFileID: files.webp || files.gif || files.png || '',
+        previewFileID:
+          files.listThumb || files.webp || files.gif || files.png || '',
         previewUrl: '',
         files,
         meta: {
@@ -901,7 +945,8 @@ async function runOther(app, args) {
         return;
       }
 
-      const files = { ...prevFiles };
+      let files = { ...prevFiles };
+      let listThumbSrc = null;
       for (const spec of need) {
         try {
           // eslint-disable-next-line no-await-in-loop
@@ -909,7 +954,10 @@ async function runOther(app, args) {
           const cloudPath = `library/${source.id}/${slug}/${slug}.${spec.fmt}`;
           // eslint-disable-next-line no-await-in-loop
           const fileID = await uploadBuffer(app, buf, cloudPath);
-          if (fileID) files[spec.fmt] = fileID;
+          if (fileID) {
+            files[spec.fmt] = fileID;
+            if (spec.fmt === 'gif' || spec.fmt === 'webp') listThumbSrc = buf;
+          }
         } catch (e) {
           console.warn(`[miss] ${slug}.${spec.fmt}`, e.message || e);
         }
@@ -921,6 +969,17 @@ async function runOther(app, args) {
         return;
       }
 
+      if (listThumbSrc) {
+        // eslint-disable-next-line no-await-in-loop
+        files = await ensureListThumbFile(
+          app,
+          files,
+          `library/${source.id}/${slug}`,
+          slug,
+          listThumbSrc,
+        );
+      }
+
       const now = Date.now();
       const data = {
         sourceId: source.id,
@@ -929,7 +988,7 @@ async function runOther(app, args) {
         externalKey: slug,
         name: zhName,
         tags: [zhName, enName, kind].filter(Boolean).slice(0, 12),
-        previewFileID: files.webp || files.gif || '',
+        previewFileID: files.listThumb || files.webp || files.gif || '',
         previewUrl: '',
         files,
         meta: {

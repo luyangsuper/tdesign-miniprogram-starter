@@ -121,6 +121,18 @@ function isHttpUrl(v) {
   return /^https?:\/\//i.test(String(v || '').trim());
 }
 
+/** 列表/入口预览：只缩边；webp quality/100 保画质（与 listPacks 一致） */
+const LIST_THUMB_EDGE = 280;
+
+function withListThumb(url, edge = LIST_THUMB_EDGE) {
+  const raw = String(url || '').trim();
+  if (!raw || !/^https?:\/\//i.test(raw)) return raw;
+  if (/[?&](imageMogr2|imageView2|imageSlim)\b/i.test(raw)) return raw;
+  const n = Math.max(64, Math.min(512, Math.floor(Number(edge) || LIST_THUMB_EDGE)));
+  const sep = raw.includes('?') ? '&' : '?';
+  return `${raw}${sep}imageMogr2/thumbnail/${n}x${n}>/format/webp/quality/100/ignore-error/1`;
+}
+
 function pickPreviewRef(item) {
   if (!item) return '';
   if (item.previewUrl && isHttpUrl(item.previewUrl)) return String(item.previewUrl);
@@ -132,10 +144,11 @@ function pickPreviewRef(item) {
   ).trim();
 }
 
-/** 列表缩略图：优先真静图（png/jpg），避免同屏解码 GIF / 动画 WebP */
+/** 列表缩略：优先导入时预生成的 listThumb，再静图，最后动图 */
 function pickListThumbRef(item) {
   if (!item) return '';
   const files = item.files || {};
+  if (files.listThumb) return String(files.listThumb).trim();
   if (files.png) return String(files.png).trim();
   if (files.jpg) return String(files.jpg).trim();
   if (files.jpeg) return String(files.jpeg).trim();
@@ -485,10 +498,13 @@ async function listSources() {
       seen.add(url);
       slots.push({ url, fileId: '' });
     });
-    const previewSlots = slots.slice(0, 4);
+    const previewSlots = slots.slice(0, 4).map((x) => ({
+      ...x,
+      url: withListThumb(x.url),
+    }));
     return {
       ...s,
-      coverUrl: urlMap[s.coverFileID] || '',
+      coverUrl: withListThumb(urlMap[s.coverFileID] || ''),
       previewSlots,
       previewUrls: previewSlots.map((x) => x.url),
       previewFileIDs: previewSlots.map((x) => x.fileId).filter(Boolean),
@@ -650,8 +666,8 @@ async function randomPreviews(event = {}) {
     if (slots.some((s) => s.url === u)) return;
     slots.push({ url: u, fileId: String(fileId || '').trim() });
   };
-  cloudIds.forEach((id) => pushSlot(urlMap[id], id));
-  https.forEach((u) => pushSlot(u, ''));
+  cloudIds.forEach((id) => pushSlot(withListThumb(urlMap[id]), id));
+  https.forEach((u) => pushSlot(withListThumb(u), ''));
   return {
     urls: slots.map((s) => s.url),
     slots,
@@ -798,29 +814,30 @@ async function listItems(event) {
     const filesRaw = row.files || {};
     const files = {};
     const fileUrls = {};
-    ['gif', 'webp', 'lottie', 'png', 'jpg', 'jpeg', 'svg'].forEach((f) => {
-      const ref = String(filesRaw[f] || '').trim();
-      if (!ref) return;
-      files[f] = ref;
-      if (isHttpUrl(ref)) fileUrls[f] = ref;
-    });
-    const formats = Object.keys(files);
+    ['listThumb', 'gif', 'webp', 'lottie', 'png', 'jpg', 'jpeg', 'svg'].forEach(
+      (f) => {
+        const ref = String(filesRaw[f] || '').trim();
+        if (!ref) return;
+        files[f] = ref;
+        if (isHttpUrl(ref)) fileUrls[f] = ref;
+      },
+    );
+    const formats = Object.keys(files).filter((k) => k !== 'listThumb');
     const previewRef = pickListThumbRef(row);
     let previewUrl = '';
     if (isHttpUrl(previewRef)) previewUrl = previewRef;
     else if (previewRef) previewUrl = urlMap[previewRef] || '';
     if (!previewUrl) {
       previewUrl =
-        fileUrls.png || fileUrls.webp || fileUrls.gif || fileUrls.lottie || '';
+        fileUrls.listThumb ||
+        fileUrls.png ||
+        fileUrls.webp ||
+        fileUrls.gif ||
+        fileUrls.lottie ||
+        '';
     }
-    // 预览链回填到对应格式，点开时可直接用
-    if (previewUrl && previewRef && files.png === previewRef) {
-      fileUrls.png = previewUrl;
-    } else if (previewUrl && previewRef && files.webp === previewRef) {
-      fileUrls.webp = previewUrl;
-    } else if (previewUrl && previewRef && files.gif === previewRef) {
-      fileUrls.gif = previewUrl;
-    }
+    // 列表展示用缩略链；fileUrls 仍保留原签供点开（避免把缩略写回格式字段）
+    const listPreviewUrl = withListThumb(previewUrl);
     const costPoints = presentItemCostPoints(row);
     const previewFileID =
       previewRef && !isHttpUrl(previewRef) ? String(previewRef) : '';
@@ -835,7 +852,7 @@ async function listItems(event) {
       formats,
       files,
       fileUrls,
-      previewUrl,
+      previewUrl: listPreviewUrl,
       previewFileID,
       meta: row.meta || {},
       downloadCount: Number(row.downloadCount) || 0,

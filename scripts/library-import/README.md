@@ -98,6 +98,10 @@ npm run library:upload:fluentui -- --limit 30 --concurrency 8
 npm run library:upload:fluentui -- --resume
 npm run library:upload:fluentui -- --fresh   # 重拉 GitHub 目录树
 
+# 列表专用小图 files.listThumb（sharp → webp ~280；新导入会自动生成）
+node scripts/library-import/backfill-list-thumbs.mjs --limit 50
+node scripts/library-import/backfill-list-thumbs.mjs --source fluent-emoji
+
 # ChineseBQB（开放 catalog，先试跑再全量；可 --category 罗翔 / --fresh 刷新索引）
 npm run library:upload:chinesebqb -- --dry --limit 5
 npm run library:upload:chinesebqb -- --limit 30 --concurrency 8

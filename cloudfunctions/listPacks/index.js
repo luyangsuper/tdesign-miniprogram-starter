@@ -44,8 +44,8 @@ function buildContentTypeCond(contentType) {
 }
 
 /**
- * 首页表情合集四宫格：原图约 540，列表缩到最长边并转 webp（体积更小；动 WebP 视云端而定）。
- * ignore-error：处理失败时回落原图，避免整链裂图。
+ * 首页表情合集四宫格：只缩最长边，webp 用 quality/100 尽量保画质（不做低质压缩）。
+ * ignore-error：处理失败时回落原图。
  */
 const LIST_EMOJI_THUMB_EDGE = 280;
 
@@ -55,7 +55,7 @@ function withListThumb(url, edge = LIST_EMOJI_THUMB_EDGE) {
   if (/[?&](imageMogr2|imageView2|imageSlim)\b/i.test(raw)) return raw;
   const n = Math.max(64, Math.min(512, Math.floor(Number(edge) || LIST_EMOJI_THUMB_EDGE)));
   const sep = raw.includes('?') ? '&' : '?';
-  return `${raw}${sep}imageMogr2/thumbnail/${n}x${n}>/format/webp/ignore-error/1`;
+  return `${raw}${sep}imageMogr2/thumbnail/${n}x${n}>/format/webp/quality/100/ignore-error/1`;
 }
 
 function buildKeywordCond(keyword) {
@@ -213,11 +213,15 @@ function needsPreviewGrid(contentType) {
 
 /**
  * 四宫格用图优先级：
+ * - 有预生成列表小图 previewThumbFileIDs 时优先（PC/导入发布已烘焙，列表免再压原图）
  * - 表情：动图 emojiAnim → 静图 emoji → 预览图 → 封面
  * - 头像：原图 emoji → 预览图 → 封面（不用拼图封面优先）
  */
 function pickGridFileIDs(pack, contentType) {
   const coverId = resolveCoverFileID(pack);
+  const thumbs = Array.isArray(pack && pack.previewThumbFileIDs)
+    ? pack.previewThumbFileIDs
+    : [];
   const anims = Array.isArray(pack && pack.emojiAnimFileIDs)
     ? pack.emojiAnimFileIDs
     : [];
@@ -233,6 +237,13 @@ function pickGridFileIDs(pack, contentType) {
     if (!s || ids.includes(s) || ids.length >= 6) return;
     ids.push(s);
   };
+  // 预烘焙小图足够时直接用，不再走原图 + COS imageMogr2
+  const baked = thumbs.map((x) => String(x || '').trim()).filter(Boolean);
+  if (baked.length >= 4) {
+    baked.forEach(push);
+    return ids.slice(0, 6);
+  }
+  baked.forEach(push);
   if (contentType === 'avatar') {
     statics.forEach(push);
     previews.forEach(push);
@@ -270,6 +281,11 @@ async function mapPacksWithCovers(packs, { forceRefresh = false, viralMin = 0, p
     let previewFileIDs = [];
     let previewUrls = [];
     if (needsPreviewGrid(contentType)) {
+      const bakedSet = new Set(
+        (Array.isArray(p.previewThumbFileIDs) ? p.previewThumbFileIDs : [])
+          .map((x) => String(x || '').trim())
+          .filter(Boolean),
+      );
       const pairs = pickGridFileIDs(p, contentType)
         .map((id) => {
           const fileID = String(id || '').trim();
@@ -279,10 +295,11 @@ async function mapPacksWithCovers(packs, { forceRefresh = false, viralMin = 0, p
         .filter(Boolean)
         .slice(0, 6);
       previewFileIDs = pairs.map((x) => x.fileID);
-      // 仅表情合集列表预览缩略；头像/壁纸封面与详情下载仍用原链
-      previewUrls = pairs.map((x) =>
-        contentType === 'emoji' ? withListThumb(x.url) : x.url,
-      );
+      // 预烘焙 list-thumb 已是小 webp，不再套 COS；未烘焙的表情仍用 imageMogr2
+      previewUrls = pairs.map((x) => {
+        if (bakedSet.has(x.fileID)) return x.url;
+        return contentType === 'emoji' ? withListThumb(x.url) : x.url;
+      });
     }
     const emojiCount =
       Number(p.emojiCount) ||

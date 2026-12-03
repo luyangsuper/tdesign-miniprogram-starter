@@ -20,6 +20,11 @@ Component({
     shape: { type: String, value: 'round' },
     lazy: { type: Boolean, value: true },
     webp: { type: Boolean, value: false },
+    /**
+     * 是否处于可视区。false 时卸掉 src，减轻同屏 GIF/动图解码。
+     * 默认 true，避免未接视口逻辑的页面空白。
+     */
+    active: { type: Boolean, value: true },
     /** 覆盖圆角，写入 --td-image-round-radius */
     radius: { type: String, value: '' },
     /** 透明底：露出父级棋盘格 / 深色舞台 */
@@ -40,16 +45,13 @@ Component({
       this._resigning = false;
       this.applyWrapStyle();
       // 首屏直接赋 src，禁止先卸再挂（会闪裂图 X）
-      const src = String(this.properties.src || '').trim();
-      if (src) {
-        this.setData({ displaySrc: src, failed: false, ready: false });
-      }
+      this.syncDisplay();
     },
   },
 
   observers: {
-    src(next) {
-      this.applySrc(next);
+    'src, active'() {
+      this.syncDisplay();
     },
     'radius, transparent'() {
       this.applyWrapStyle();
@@ -73,7 +75,18 @@ Component({
       this.setData({ wrapStyle: parts.join(';') });
     },
 
+    syncDisplay() {
+      if (this.properties.active === false) {
+        if (this.data.displaySrc || this.data.ready || this.data.failed) {
+          this.setData({ displaySrc: '', failed: false, ready: false });
+        }
+        return;
+      }
+      this.applySrc(this.properties.src);
+    },
+
     applySrc(src) {
+      if (this.properties.active === false) return;
       const next = String(src || '').trim();
       if (next === this.data.displaySrc) return;
       this._tries = 0;

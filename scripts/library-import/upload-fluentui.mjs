@@ -17,6 +17,7 @@ import path from 'path';
 import https from 'https';
 import http from 'http';
 import { fileURLToPath } from 'url';
+import { makeListThumbWebp } from './make-list-thumb.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '../..');
@@ -566,7 +567,7 @@ async function main() {
     try {
       const existing = await readDoc(db, 'lib_items', docId);
       const prevFiles = (existing && existing.files) || {};
-      if (args.skipExisting && prevFiles.png) {
+      if (args.skipExisting && prevFiles.png && prevFiles.listThumb) {
         progress.done[slug] = 1;
         skip += 1;
         done += 1;
@@ -581,11 +582,27 @@ async function main() {
           .join('/')}`,
       ];
       const buf = await downloadFirstOk(urls);
-      const cloudPath = `library/${SOURCE.id}/${slug}/${slug}.png`;
-      const fileID = await uploadBuffer(app, buf, cloudPath);
-      if (!fileID) throw new Error('upload empty fileID');
-
-      const files = { ...prevFiles, png: fileID };
+      let files = { ...prevFiles };
+      let fileID = prevFiles.png || '';
+      if (!fileID) {
+        const cloudPath = `library/${SOURCE.id}/${slug}/${slug}.png`;
+        fileID = await uploadBuffer(app, buf, cloudPath);
+        if (!fileID) throw new Error('upload empty fileID');
+        files.png = fileID;
+      }
+      if (!files.listThumb) {
+        try {
+          const thumb = await makeListThumbWebp(buf, { animated: false });
+          const thumbId = await uploadBuffer(
+            app,
+            thumb,
+            `library/${SOURCE.id}/${slug}/${slug}.list.webp`,
+          );
+          if (thumbId) files.listThumb = thumbId;
+        } catch (e) {
+          console.warn(`[listThumb] ${slug}`, (e && e.message) || e);
+        }
+      }
       const name = row.zhName || row.enName || slug;
       const now = Date.now();
       await upsertDoc(
@@ -601,7 +618,7 @@ async function main() {
           tags: [name, row.enName, row.glyph, 'fluentui', '3d']
             .filter(Boolean)
             .slice(0, 12),
-          previewFileID: fileID,
+          previewFileID: files.listThumb || fileID,
           previewUrl: '',
           files,
           meta: {

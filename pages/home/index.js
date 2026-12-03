@@ -263,7 +263,7 @@ function buildFeedBlocks(list, columnCount, every, showAds, previewRowCount = 4)
 }
 
 /** 列表元数据内存缓存；封面链另用 tempUrlCache，过期则静默换签 */
-const LIST_CACHE_TTL = 10 * 60 * 1000;
+const LIST_CACHE_TTL = 2 * 60 * 1000;
 /** 瀑布流滚过该高度（px）后显示回到顶部 */
 const BACK_TOP_VISIBLE = 400;
 /** 节流同步 scrollTop 给 t-back-top，避免每帧 setData */
@@ -352,6 +352,8 @@ Page({
     batchSaving: false,
     /** 首页素材库入口右侧随机三图 */
     libBannerThumbs: [],
+    /** 合集行视口：packId → 是否加载动图；缺省 true（首屏） */
+    previewActiveMap: {},
     /** 今日趣图入口卡（与发现素材同高） */
     dailyFeedList: [],
     dailyFeedLoading: false,
@@ -456,6 +458,9 @@ Page({
     }
     const runDeferred = () => {
       this._homeShowDeferTimer = null;
+      if ((this.data.feedBlocks || []).length) {
+        this.bindPackPreviewObserver();
+      }
       // refreshAdmin 内已含 refreshFeedAdGate，勿再调一次
       this.refreshAdmin();
       this.loadDailyFeed();
@@ -502,6 +507,7 @@ Page({
       clearTimeout(this._homeShowDeferTimer);
       this._homeShowDeferTimer = null;
     }
+    this.unbindPackPreviewObserver();
     this.stopActivityGiftPoll();
   },
 
@@ -1003,6 +1009,7 @@ Page({
   },
 
   onUnload() {
+    this.unbindPackPreviewObserver();
     this.stopActivityGiftPoll();
     if (this._backTopSyncTimer) {
       clearTimeout(this._backTopSyncTimer);
@@ -1520,12 +1527,89 @@ Page({
     if (Object.prototype.hasOwnProperty.call(payload, 'enable')) {
       patch.enable = payload.enable;
     }
-    this.setData(patch);
+    this.setData(patch, () => {
+      this.bindPackPreviewObserver();
+    });
   },
 
   clearListCache() {
     this._listCache = Object.create(null);
     clearHomeSnapshot();
+    try {
+      const app = getApp();
+      if (app && app.globalData) {
+        app.globalData.homeLibBannerThumbs = null;
+      }
+    } catch (e) {
+      /* ignore */
+    }
+  },
+
+  /** 视口外卸掉合集行动图，减轻同屏解码 */
+  bindPackPreviewObserver() {
+    if (this._packPreviewIo) {
+      try {
+        this._packPreviewIo.disconnect();
+      } catch (e) {
+        /* ignore */
+      }
+      this._packPreviewIo = null;
+    }
+    try {
+      const io = this.createIntersectionObserver({
+        thresholds: [0, 0.01],
+        observeAll: true,
+      });
+      io.relativeTo('.home__scroller').observe(
+        '.home__pack-row',
+        (res) => {
+          const id = String(
+            (res && res.dataset && res.dataset.packId) || '',
+          ).trim();
+          if (!id) return;
+          const visible = !!(res && res.intersectionRatio > 0);
+          const prev = this.data.previewActiveMap || {};
+          if (prev[id] === visible) return;
+          if (this._previewActivePending) {
+            this._previewActivePending[id] = visible;
+          } else {
+            this._previewActivePending = { [id]: visible };
+          }
+          if (this._previewActiveTimer) return;
+          this._previewActiveTimer = setTimeout(() => {
+            this._previewActiveTimer = null;
+            const patch = this._previewActivePending || {};
+            this._previewActivePending = null;
+            if (!Object.keys(patch).length) return;
+            this.setData({
+              previewActiveMap: {
+                ...(this.data.previewActiveMap || {}),
+                ...patch,
+              },
+            });
+          }, 120);
+        },
+      );
+      this._packPreviewIo = io;
+    } catch (e) {
+      console.warn('[home] pack preview observer', e);
+    }
+  },
+
+  unbindPackPreviewObserver() {
+    if (this._previewActiveTimer) {
+      clearTimeout(this._previewActiveTimer);
+      this._previewActiveTimer = null;
+    }
+    this._previewActivePending = null;
+    if (this._packPreviewIo) {
+      try {
+        this._packPreviewIo.disconnect();
+      } catch (e) {
+        /* ignore */
+      }
+      this._packPreviewIo = null;
+    }
   },
 
   /**
@@ -3082,7 +3166,9 @@ Page({
     }
     this.clearPackSelection();
     this.clearListCache();
+    this.setData({ previewActiveMap: {}, libBannerThumbs: [] });
     this.loadCategories();
+    this.ensureLibBannerThumbs();
     Promise.resolve(this.loadList(true, { force: true, forceRefresh: true })).finally(() => {
       this._freshing = false;
       this.setData({ enable: false });
