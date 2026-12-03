@@ -120,7 +120,7 @@
       "packages": ["tools", "puzzle"]
     },
     "pages/my/index": {
-      "network": "wifi",
+      "network": "all",
       "packages": ["history", "about", "lottery"]
     }
   }

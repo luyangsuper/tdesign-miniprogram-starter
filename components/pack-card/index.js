@@ -8,6 +8,10 @@ import {
 } from '~/utils/contentType';
 import { forgetTempUrl, packCoverCacheKey } from '~/utils/tempUrlCache';
 import { getThemeBrand } from '~/utils/theme';
+import {
+  prefetchPackDetail,
+  warmSubpackages,
+} from '~/utils/navPrefetch';
 
 Component({
   options: {
@@ -286,6 +290,8 @@ Component({
         return;
       }
       const url = `/pages/pack/detail/index?id=${packId}`;
+      warmSubpackages(['pack']);
+      prefetchPackDetail(packId);
       if (linkMode === 'redirect') {
         wx.redirectTo({ url });
         return;

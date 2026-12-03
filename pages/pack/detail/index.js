@@ -1,4 +1,5 @@
 import { callFunction } from '~/utils/cloud';
+import { takePrefetchedPackDetail } from '~/utils/navPrefetch';
 import {
   downloadOne as downloadOneShared,
   formatBatchResultTip,
@@ -759,7 +760,11 @@ Page({
       recommendItems: [],
     });
     try {
-      const res = await callFunction('getPackDetail', { packId });
+      // 列表点进时已在 navigate 空隙预取；接住可少等一轮云函数
+      const prefetched = takePrefetchedPackDetail(packId);
+      const res = prefetched
+        ? await prefetched
+        : await callFunction('getPackDetail', { packId });
       const pack = res.data;
       if (pack && pack._id && pack.coverUrl) {
         pack.coverUrl = reuseTempUrl(packCoverCacheKey(pack._id), pack.coverUrl);

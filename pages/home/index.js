@@ -1,5 +1,9 @@
 import { callFunction, getTempFileURLs } from '~/utils/cloud';
 import {
+  prefetchPackDetail,
+  warmSubpackages,
+} from '~/utils/navPrefetch';
+import {
   forgetTempUrl,
   packCoverCacheKey,
   packPreviewCacheKey,
@@ -725,10 +729,12 @@ Page({
   },
 
   goLibrary() {
+    warmSubpackages(['library']);
     wx.navigateTo({ url: '/pages/library/index' });
   },
 
   goDailyAll() {
+    warmSubpackages(['library']);
     wx.navigateTo({
       url: '/pages/library/source/index?sourceId=jinri',
     });
@@ -742,6 +748,7 @@ Page({
     const q = id
       ? `sourceId=jinri&itemId=${encodeURIComponent(id)}`
       : 'sourceId=jinri';
+    warmSubpackages(['library']);
     wx.navigateTo({ url: `/pages/library/source/index?${q}` });
   },
 
@@ -991,15 +998,8 @@ Page({
     this.loadList(true);
     // 等固定栏渲染后量高度，给列表留出顶距
     setTimeout(() => this.measureFixedBar(), 50);
-    // 预加载详情分包，减少首次点进详情的等待
-    try {
-      if (typeof wx.loadSubpackage === 'function') {
-        const task = wx.loadSubpackage({ name: 'pack' });
-        if (task && typeof task.catch === 'function') task.catch(() => {});
-      }
-    } catch (e) {
-      /* ignore */
-    }
+    // 预热常用分包（与 preloadRule 互补；点太早时仍可能等下载）
+    warmSubpackages(['pack', 'library']);
   },
 
   onUnload() {
@@ -2766,6 +2766,8 @@ Page({
       this.onTogglePack({ detail: { packId: id } });
       return;
     }
+    warmSubpackages(['pack']);
+    prefetchPackDetail(id);
     wx.navigateTo({ url: `/pages/pack/detail/index?id=${id}` });
   },
 

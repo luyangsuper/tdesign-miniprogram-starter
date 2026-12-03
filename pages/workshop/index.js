@@ -14,6 +14,7 @@ import {
   getNativeWorkshopAdUnitId,
   shouldShowNativeAds,
 } from '~/utils/nativeAd';
+import { warmSubpackages } from '~/utils/navPrefetch';
 
 const BASE_TOOLS = [
   {
@@ -152,6 +153,7 @@ Page({
   },
 
   onLoad() {
+    warmSubpackages(['tools', 'puzzle']);
     this.updateNavHeight();
     this.syncThemeUi();
     this.refreshNativeAd();
@@ -287,6 +289,8 @@ Page({
       (e.currentTarget && e.currentTarget.dataset && e.currentTarget.dataset.url) ||
       '';
     if (!url) return;
+    if (url.indexOf('/pages/tools/') === 0) warmSubpackages(['tools']);
+    if (url.indexOf('/pages/puzzle/') === 0) warmSubpackages(['puzzle']);
     wx.navigateTo({ url });
   },
 });
