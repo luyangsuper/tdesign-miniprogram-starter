@@ -173,6 +173,13 @@ function isSlotSelectable(slot, downloadReady, variant) {
   return true;
 }
 
+/** 动态变体只展示有动图的槽；静图/缺动态槽切过去直接隐藏 */
+function slotsVisibleForVariant(slots, variant) {
+  const list = slots || [];
+  if (variant !== 'anim') return list;
+  return list.filter((s) => s && (s.hasAnim || s.mediaKind === 'video'));
+}
+
 /** 保存区只展示当前变体原图；未就绪不回落 preview，避免双倍 CDN */
 function slotDisplayUrl(slot, variant) {
   if (!slot) return '';
@@ -501,11 +508,15 @@ Page({
     });
   },
 
+  /** 写入全量槽位，再按当前静/动变体过滤进页面列表 */
   applySlots(slots) {
+    const list = slots || [];
+    this._allEmojiSlots = list;
     const { downloadVariant, contentType } = this.data;
-    const summary = summarizeSelection(slots, downloadVariant, contentType);
+    const visible = slotsVisibleForVariant(list, downloadVariant);
+    const summary = summarizeSelection(visible, downloadVariant, contentType);
     this.setData({
-      emojiSlots: slots,
+      emojiSlots: visible,
       selectedCount: summary.selectedCount,
       selectedCost: summary.selectedCost,
       allSelected: summary.allSelected,
@@ -514,8 +525,7 @@ Page({
 
   refreshEntitlementUi() {
     const entitlement = getCachedEntitlement();
-    const { emojiSlots, downloadVariant, hasAnimAny, adRewardReady, contentType } =
-      this.data;
+    const { downloadVariant, hasAnimAny, adRewardReady, contentType } = this.data;
     const baseKey = resolveDownloadCostKey(contentType, 'static');
     const costKey = resolveDownloadCostKey(contentType, downloadVariant);
     const canSaveStatic = canAttemptDownload(entitlement, baseKey);
@@ -525,8 +535,9 @@ Page({
     const recommendAdUnitId = getNativePackRecommendAdUnitId();
     const showAds = shouldShowNativeAds();
     const showRecommendAd = !!recommendAdUnitId && showAds;
+    const source = this._allEmojiSlots || this.data.emojiSlots || [];
     const nextSlots = decorateSlots(
-      emojiSlots,
+      source,
       downloadReady,
       downloadVariant,
       hasAnimAny,
@@ -534,14 +545,16 @@ Page({
       adRewardReady,
       contentType,
     );
-    const summary = summarizeSelection(nextSlots, downloadVariant, contentType);
+    this._allEmojiSlots = nextSlots;
+    const visible = slotsVisibleForVariant(nextSlots, downloadVariant);
+    const summary = summarizeSelection(visible, downloadVariant, contentType);
     const patch = {
       downloadReady,
       canSaveStatic,
       isVip,
       costHint: '先扣本月额度，再扣积分',
       entitlementHint: formatEntitlementHint(entitlement),
-      emojiSlots: nextSlots,
+      emojiSlots: visible,
       selectedCount: summary.selectedCount,
       selectedCost: summary.selectedCost,
       allSelected: summary.allSelected,
@@ -798,7 +811,7 @@ Page({
           animReady: false,
         };
       });
-      const emojiSlots = decorateSlots(
+      const emojiSlotsAll = decorateSlots(
         hydratedSlots,
         downloadReady,
         downloadVariant,
@@ -807,8 +820,10 @@ Page({
         this.data.adRewardReady,
         contentType,
       );
+      this._allEmojiSlots = emojiSlotsAll;
+      const emojiSlots = slotsVisibleForVariant(emojiSlotsAll, downloadVariant);
       const summary = summarizeSelection(emojiSlots, downloadVariant, contentType);
-      const heroSlides = this.buildHeroSlides(pack, emojiSlots);
+      const heroSlides = this.buildHeroSlides(pack, emojiSlotsAll);
       const itemCountText = formatItemCount(pack.emojiCount, contentType);
       const saveSectionTitle =
         contentType === 'video'
@@ -953,7 +968,8 @@ Page({
       const hasAnimAny = this.data.hasAnimAny;
       const canSaveStatic = this.data.canSaveStatic;
       const contentType = this.data.contentType || 'emoji';
-      const mergedList = (this.data.emojiSlots || []).map((s) => {
+      const source = this._allEmojiSlots || this.data.emojiSlots || [];
+      const mergedList = source.map((s) => {
         const row = patchMap[s.index];
         if (!row) return s;
         if (variant === 'anim') {
@@ -978,7 +994,7 @@ Page({
         };
       });
       // 必须走 decorateSlots：视频不能把 staticUrl(mp4) 写进 displayUrl，否则 t-image 裂图且无法播
-      const next = decorateSlots(
+      const nextAll = decorateSlots(
         mergedList,
         downloadReady,
         variant,
@@ -987,6 +1003,8 @@ Page({
         this.data.adRewardReady,
         contentType,
       );
+      this._allEmojiSlots = nextAll;
+      const next = slotsVisibleForVariant(nextAll, variant);
       const summary = summarizeSelection(next, variant, contentType);
       const patch = {
         emojiSlots: next,
@@ -995,7 +1013,7 @@ Page({
         allSelected: summary.allSelected,
       };
       if (contentType === 'video' && this.data.pack) {
-        patch.heroSlides = this.buildHeroSlides(this.data.pack, next);
+        patch.heroSlides = this.buildHeroSlides(this.data.pack, nextAll);
       }
       this.setData(patch);
     } catch (e) {
@@ -1054,15 +1072,19 @@ Page({
     const value = (e.currentTarget && e.currentTarget.dataset.value) || 'static';
     const downloadVariant = value === 'anim' ? 'anim' : 'static';
     if (downloadVariant === this.data.downloadVariant) return;
-    const cleared = (this.data.emojiSlots || []).map((s) => ({
-      ...s,
-      selected: false,
-      // 变体切换后由 decorateSlots / prefetch 重算展示字段
-      staticReady: downloadVariant === 'static' ? !!s.staticReady : s.staticReady,
-      animReady: downloadVariant === 'anim' ? !!s.animReady : s.animReady,
-    }));
+    const cleared = (this._allEmojiSlots || this.data.emojiSlots || []).map(
+      (s) => ({
+        ...s,
+        selected: false,
+        // 变体切换后由 decorateSlots / prefetch 重算展示字段
+        staticReady:
+          downloadVariant === 'static' ? !!s.staticReady : s.staticReady,
+        animReady: downloadVariant === 'anim' ? !!s.animReady : s.animReady,
+      }),
+    );
+    this._allEmojiSlots = cleared;
     this._lastPrefetchScroll = 0;
-    this.setData({ downloadVariant, emojiSlots: cleared }, () => {
+    this.setData({ downloadVariant }, () => {
       this.refreshEntitlementUi();
       this.prefetchSlotUrls(this.data.packId, { limit: SLOT_URL_FIRST });
     });
@@ -1125,10 +1147,12 @@ Page({
       (s) => s.index === index && s.selectable,
     );
     if (!hit) return;
-    const next = (this.data.emojiSlots || []).map((s) => {
-      if (s.index !== index || !s.selectable) return s;
-      return { ...s, selected: !s.selected };
-    });
+    const next = (this._allEmojiSlots || this.data.emojiSlots || []).map(
+      (s) => {
+        if (s.index !== index || !s.selectable) return s;
+        return { ...s, selected: !s.selected };
+      },
+    );
     this.applySlots(next);
   },
 
@@ -1172,10 +1196,18 @@ Page({
   onToggleSelectAll() {
     if (this.data.saving) return;
     const checked = !this.data.allSelected;
-    const next = (this.data.emojiSlots || []).map((s) => ({
-      ...s,
-      selected: checked && !!s.selectable,
-    }));
+    const variant = this.data.downloadVariant === 'anim' ? 'anim' : 'static';
+    const next = (this._allEmojiSlots || this.data.emojiSlots || []).map(
+      (s) => {
+        const visible =
+          variant !== 'anim' || !!s.hasAnim || s.mediaKind === 'video';
+        const selectable = visible && !!s.selectable;
+        return {
+          ...s,
+          selected: checked && selectable,
+        };
+      },
+    );
     this.applySlots(next);
   },
 
@@ -1698,10 +1730,12 @@ Page({
     }
 
     // 批量结束后清空多选
-    const cleared = (this.data.emojiSlots || []).map((s) => ({
-      ...s,
-      selected: false,
-    }));
+    const cleared = (this._allEmojiSlots || this.data.emojiSlots || []).map(
+      (s) => ({
+        ...s,
+        selected: false,
+      }),
+    );
     this.applySlots(cleared);
     this.refreshEntitlementUi();
 
