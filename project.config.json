@@ -31,6 +31,70 @@
         "value": "node_modules"
       },
       {
+        "type": "file",
+        "value": "package-lock.json"
+      },
+      {
+        "type": "file",
+        "value": "package.json"
+      },
+      {
+        "type": "file",
+        "value": "README.md"
+      },
+      {
+        "type": "file",
+        "value": "LICENSE"
+      },
+      {
+        "type": "file",
+        "value": ".env"
+      },
+      {
+        "type": "file",
+        "value": ".eslintrc.js"
+      },
+      {
+        "type": "file",
+        "value": ".prettierrc.yml"
+      },
+      {
+        "type": "file",
+        "value": ".eslintignore"
+      },
+      {
+        "type": "file",
+        "value": ".prettierignore"
+      },
+      {
+        "type": "file",
+        "value": "wasm/gifski/gifski_wasm_bg.wasm"
+      },
+      {
+        "type": "folder",
+        "value": "static/pricing"
+      },
+      {
+        "type": "folder",
+        "value": "static/fonts"
+      },
+      {
+        "type": "folder",
+        "value": "pages/tools/answerbook/sfx"
+      },
+      {
+        "type": "folder",
+        "value": "pages/lottery/static"
+      },
+      {
+        "type": "folder",
+        "value": "pages/puzzle/sfx"
+      },
+      {
+        "type": "folder",
+        "value": "pages/admin/static/lottery"
+      },
+      {
         "type": "folder",
         "value": "static/kubai-ui"
       },

@@ -3,6 +3,7 @@ import { guardAdminPage } from '~/utils/auth';
 import { getSubscribeMpState } from '~/utils/subscribe';
 import { formatDate } from '~/utils/time';
 import { applyThemeToPage, getThemeStyle } from '~/utils/theme';
+import { resolvePackStaticUrls } from '~/utils/packStatic';
 
 const GRID_SLOT_XY = [
   { x: 0, y: 0 },
@@ -100,6 +101,20 @@ function gridBoard(prizes) {
   return cells;
 }
 
+async function resolveArtList(items, key = 'art') {
+  const list = Array.isArray(items) ? items : [];
+  const locals = list.map((x) => x && x[key]).filter(Boolean);
+  if (!locals.length) return list;
+  const urls = await resolvePackStaticUrls(locals);
+  const map = Object.create(null);
+  locals.forEach((k, i) => {
+    map[k] = urls[i] || k;
+  });
+  return list.map((x) =>
+    x && x[key] ? { ...x, [key]: map[x[key]] || x[key] } : x,
+  );
+}
+
 function pad2(n) {
   return String(n).padStart(2, '0');
 }
@@ -191,28 +206,32 @@ Page({
     this.loadGrid();
   },
 
-  mapGrid(data) {
-    const prizes = decorateGridPrizes(
+  async mapGrid(data) {
+    let prizes = decorateGridPrizes(
       Array.isArray(data.prizes) && data.prizes.length
         ? data.prizes
         : defaultGridPrizes(),
     );
+    prizes = await resolveArtList(prizes, 'art');
     const gridCost = String(data.costPoints != null ? data.costPoints : 2);
+    const board = await resolveArtList(gridBoard(prizes), 'art');
     return {
       gridEnabled: data.enabled !== false,
       gridCost,
       gridDailyLimit: String(data.dailyLimit != null ? data.dailyLimit : 20),
       gridPrizes: prizes,
-      gridBoard: gridBoard(prizes),
+      gridBoard: board,
       gridEvText: gridEvText(prizes, gridCost),
     };
   },
 
-  _syncGridPreview() {
-    const gridPrizes = decorateGridPrizes(this.data.gridPrizes);
+  async _syncGridPreview() {
+    let gridPrizes = decorateGridPrizes(this.data.gridPrizes);
+    gridPrizes = await resolveArtList(gridPrizes, 'art');
+    const gridBoardCells = await resolveArtList(gridBoard(gridPrizes), 'art');
     this.setData({
       gridPrizes,
-      gridBoard: gridBoard(gridPrizes),
+      gridBoard: gridBoardCells,
       gridEvText: gridEvText(gridPrizes, this.data.gridCost),
     });
   },
@@ -220,7 +239,7 @@ Page({
   async loadGrid() {
     try {
       const res = await callFunction('gridLottery', { action: 'adminGet' });
-      this.setData(this.mapGrid((res && res.data) || {}));
+      this.setData(await this.mapGrid((res && res.data) || {}));
     } catch (e) {
       /* 云函数未部署时不挡限时抽奖 */
     }
@@ -256,13 +275,8 @@ Page({
   },
   onGridCostChange(e) {
     const gridCost = (e.detail && e.detail.value) || '';
-    const gridPrizes = decorateGridPrizes(this.data.gridPrizes);
-    this.setData({
-      gridCost,
-      gridPrizes,
-      gridBoard: gridBoard(gridPrizes),
-      gridEvText: gridEvText(gridPrizes, gridCost),
-    });
+    this.setData({ gridCost });
+    this._syncGridPreview();
   },
   onGridDailyChange(e) {
     this.setData({ gridDailyLimit: (e.detail && e.detail.value) || '' });
@@ -286,15 +300,13 @@ Page({
       content: '八格会回到对角谢谢、18 积分在左上。仍需点「保存九宫格」才会生效。',
       success: (r) => {
         if (!r.confirm) return;
-        const gridPrizes = defaultGridPrizes();
         this.setData({
           gridEnabled: true,
           gridCost: '2',
           gridDailyLimit: '20',
-          gridPrizes,
-          gridBoard: gridBoard(gridPrizes),
-          gridEvText: gridEvText(gridPrizes, '2'),
+          gridPrizes: defaultGridPrizes(),
         });
+        this._syncGridPreview();
       },
     });
   },
@@ -325,7 +337,7 @@ Page({
         dailyLimit,
         prizes,
       });
-      this.setData(this.mapGrid((res && res.data) || {}));
+      this.setData(await this.mapGrid((res && res.data) || {}));
       wx.showToast({ title: res.message || '已保存', icon: 'success' });
     } catch (e) {
       wx.showToast({ title: (e && e.message) || '保存失败', icon: 'none' });

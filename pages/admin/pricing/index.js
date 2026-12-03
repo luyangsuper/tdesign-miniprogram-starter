@@ -1,6 +1,10 @@
 import { callFunction, getTempFileURLs, uploadFile } from '~/utils/cloud';
 import { guardAdminPage } from '~/utils/auth';
 import { applyThemeToPage, getThemeStyle } from '~/utils/theme';
+import {
+  resolvePackStaticUrl,
+  resolvePackStaticUrls,
+} from '~/utils/packStatic';
 
 const PRODUCT_ORDER = [
   'vip_month',
@@ -177,10 +181,35 @@ function resizeImageToPropIcon(srcPath) {
   });
 }
 
+async function ensureLocalPropIcon(src, destName) {
+  try {
+    return await copyPackageToUserPath(src, destName);
+  } catch (e) {
+    const url = await resolvePackStaticUrl(src);
+    if (!url || !/^https?:\/\//i.test(url)) throw e;
+    const dest = `${wx.env.USER_DATA_PATH}/${destName}`;
+    await new Promise((resolve, reject) => {
+      wx.downloadFile({
+        url,
+        filePath: dest,
+        success: (res) => {
+          if (res && (res.statusCode === 200 || res.statusCode === 304)) {
+            resolve(dest);
+            return;
+          }
+          reject(new Error('下载默认图失败'));
+        },
+        fail: reject,
+      });
+    });
+    return dest;
+  }
+}
+
 async function uploadDefaultPropIcon(productId) {
   const src = DEFAULT_PROP_ICONS[productId];
   if (!src) throw new Error(`无默认图标 ${productId}`);
-  const copied = await copyPackageToUserPath(src, `prop_${productId}.png`);
+  const copied = await ensureLocalPropIcon(src, `prop_${productId}.png`);
   const local = await resizeImageToPropIcon(copied);
   const cloudPath = `pricing/default_${productId}_${PROP_ICON_PX}.png`;
   return uploadFile(cloudPath, local);
@@ -316,8 +345,35 @@ Page({
     });
   },
 
-  applyItems(items) {
-    this.setData(splitItems(items));
+  async applyItems(items) {
+    const list = items || [];
+    const locals = [];
+    list.forEach((it) => {
+      if (it && String(it.thumbSrc || '').startsWith('/static/pricing/')) {
+        locals.push(it.thumbSrc);
+      }
+      if (it && String(it.iconSrc || '').startsWith('/static/pricing/')) {
+        locals.push(it.iconSrc);
+      }
+    });
+    let patched = list;
+    if (locals.length) {
+      try {
+        const urls = await resolvePackStaticUrls(locals);
+        const map = Object.create(null);
+        locals.forEach((k, i) => {
+          map[k] = urls[i] || k;
+        });
+        patched = list.map((it) => ({
+          ...it,
+          thumbSrc: map[it.thumbSrc] || it.thumbSrc,
+          iconSrc: map[it.iconSrc] || it.iconSrc,
+        }));
+      } catch (e) {
+        /* 回退本地路径 */
+      }
+    }
+    this.setData(splitItems(patched));
   },
 
   async hydratePreviews(products) {

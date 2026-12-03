@@ -1,10 +1,14 @@
 /**
  * gifski-wasm（高质量 GIF）微信小程序封装
- * wasm 胶水见 /wasm/gifski（由 scripts/patch-gifski-wx.mjs 从 npm 包生成）
+ * wasm 胶水见 /wasm/gifski；二进制已上云，首次编码时下载到本地缓存。
  *
  * 注意：gifski-wasm 为 AGPL-3.0；至少需要 2 帧才能编码。
  */
 import initGifski, { encode as wasmEncode } from '../wasm/gifski/gifski_wasm.js';
+import { resolvePackStaticUrl } from '~/utils/packStatic';
+
+const WASM_LOCAL = '/wasm/gifski/gifski_wasm_bg.wasm';
+const WASM_CACHE = `${wx.env.USER_DATA_PATH}/gifski_wasm_bg.wasm`;
 
 let ready;
 
@@ -23,9 +27,45 @@ function framesToBuffer(frames) {
   return framesBuffer;
 }
 
+function ensureLocalWasmFile(url) {
+  return new Promise((resolve) => {
+    const fs = wx.getFileSystemManager();
+    try {
+      fs.accessSync(WASM_CACHE);
+      resolve(WASM_CACHE);
+      return;
+    } catch (e) {
+      /* need download */
+    }
+    if (!url || url === WASM_LOCAL || url.startsWith('/wasm/')) {
+      resolve(WASM_LOCAL);
+      return;
+    }
+    wx.downloadFile({
+      url,
+      filePath: WASM_CACHE,
+      success: (res) => {
+        if (res && (res.statusCode === 200 || res.statusCode === 304)) {
+          resolve(WASM_CACHE);
+          return;
+        }
+        resolve(res && res.tempFilePath ? res.tempFilePath : WASM_LOCAL);
+      },
+      fail: () => resolve(WASM_LOCAL),
+    });
+  });
+}
+
 export async function ensureGifski() {
   if (!ready) {
-    ready = initGifski('/wasm/gifski/gifski_wasm_bg.wasm');
+    ready = (async () => {
+      const remote = await resolvePackStaticUrl(WASM_LOCAL);
+      const wasmPath = await ensureLocalWasmFile(remote);
+      return initGifski(wasmPath);
+    })().catch((err) => {
+      ready = null;
+      throw err;
+    });
   }
   return ready;
 }
@@ -62,7 +102,6 @@ export async function encodeGifski(options) {
     throw new Error('没有可编码的帧');
   }
 
-  // gifski 要求至少 2 帧：单帧静图复制一帧
   if (frames.length === 1) {
     frames = [frames[0], frames[0]];
     if (!fps && !frameDurations) {

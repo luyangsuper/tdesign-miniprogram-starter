@@ -1,6 +1,7 @@
 import config from '~/config';
 import { callFunction } from '~/utils/cloud';
 import { normalizeContentType, isEmojiType } from '~/utils/contentType';
+import { resolvePackStaticUrls } from '~/utils/packStatic';
 
 const DEFAULT_COSTS = {
   static: 1,
@@ -211,6 +212,12 @@ const POINTS_META = {
   points_66: { key: 'p1', tone: 'points2', iconSrc: '/static/pricing/points2.png' },
   points_170: { key: 'p2', tone: 'points3', iconSrc: '/static/pricing/points3.png' },
 };
+
+/** 定价图本地路径列表（打包 ignore 后需 resolvePackStaticUrl） */
+export const PRICING_ICON_LOCAL_PATHS = [
+  ...Object.values(VIP_META).map((x) => x.iconSrc),
+  ...Object.values(POINTS_META).map((x) => x.iconSrc),
+];
 
 function fenToYuan(fen) {
   return Number(fen || 0) / 100;
@@ -488,6 +495,39 @@ export function getPricingPlans() {
   return _cachedPricing || getPricingPlansFromConfig();
 }
 
+async function hydratePricingIconSrcs(pricing) {
+  if (!pricing || typeof pricing !== 'object') return pricing;
+  const vip = Array.isArray(pricing.vipPlans) ? pricing.vipPlans : [];
+  const pts = Array.isArray(pricing.pointPlans) ? pricing.pointPlans : [];
+  const strip = pricing.pointsStrip || null;
+  const locals = [
+    ...vip.map((x) => x && x.iconSrc),
+    ...pts.map((x) => x && x.iconSrc),
+    strip && strip.iconSrc,
+  ].filter(Boolean);
+  if (!locals.length) return pricing;
+  const urls = await resolvePackStaticUrls(locals);
+  const map = Object.create(null);
+  locals.forEach((k, i) => {
+    map[k] = urls[i] || k;
+  });
+  const patch = (list) =>
+    (list || []).map((item) =>
+      item && item.iconSrc
+        ? { ...item, iconSrc: map[item.iconSrc] || item.iconSrc }
+        : item,
+    );
+  return {
+    ...pricing,
+    vipPlans: patch(vip),
+    pointPlans: patch(pts),
+    pointsStrip:
+      strip && strip.iconSrc
+        ? { ...strip, iconSrc: map[strip.iconSrc] || strip.iconSrc }
+        : strip,
+  };
+}
+
 /**
  * 从云函数拉取 live 定价（adminManagePricing.public）
  */
@@ -496,12 +536,13 @@ export async function loadPricingPlans() {
     const res = await callFunction('adminManagePricing', { action: 'public' });
     const products = (res && res.products) || [];
     if (products.length) {
-      return cachePricingPlans(buildPricingPlansFromProducts(products));
+      const built = cachePricingPlans(buildPricingPlansFromProducts(products));
+      return hydratePricingIconSrcs(built);
     }
   } catch (e) {
     console.warn('loadPricingPlans', e && e.message);
   }
-  return getPricingPlans();
+  return hydratePricingIconSrcs(getPricingPlans());
 }
 
 /** 用 login 返回的 pricingProducts 组装 */

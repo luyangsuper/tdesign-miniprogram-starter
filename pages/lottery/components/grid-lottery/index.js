@@ -5,6 +5,7 @@ import { getLotteryAudio } from '../../utils/lotteryAudio';
 import { promptSaveAdForPoints } from '~/utils/adReward';
 import { spendablePoints, getCachedEntitlement } from '~/utils/entitlement';
 import { getThemeBrand } from '~/utils/theme';
+import { resolvePackStaticUrls } from '~/utils/packStatic';
 
 const ART = {
   miss: '/pages/lottery/static/miss.png',
@@ -14,16 +15,19 @@ const ART = {
   8: '/pages/lottery/static/pts8.png',
   12: '/pages/lottery/static/pts12.png',
   18: '/pages/lottery/static/pts18.png',
+  go: '/pages/lottery/static/go.png',
 };
 
+const artUrl = { ...ART };
+
 function artFor(pts) {
-  if (pts >= 18) return ART[18];
-  if (pts >= 12) return ART[12];
-  if (pts >= 8) return ART[8];
-  if (pts >= 4) return ART[4];
-  if (pts >= 2) return ART[2];
-  if (pts >= 1) return ART[1];
-  return ART.miss;
+  if (pts >= 18) return artUrl[18];
+  if (pts >= 12) return artUrl[12];
+  if (pts >= 8) return artUrl[8];
+  if (pts >= 4) return artUrl[4];
+  if (pts >= 2) return artUrl[2];
+  if (pts >= 1) return artUrl[1];
+  return artUrl.miss;
 }
 
 function decorate(p) {
@@ -88,6 +92,9 @@ Component({
     fxSub: '',
     fxArt: '/pages/lottery/static/pts18.png',
     goLiveArt: '/pages/lottery/static/go.png',
+    statArtJackpot: '/pages/lottery/static/pts18.png',
+    statArtRemain: '/pages/lottery/static/pts1.png',
+    statArtCost: '/pages/lottery/static/pts2.png',
     goArtPulse: '',
     soundMuted: false,
     themeBrand: '#07c160',
@@ -97,6 +104,7 @@ Component({
 
   lifetimes: {
     attached() {
+      this.hydratePackArts();
       const audio = getLotteryAudio();
       this.setData({
         soundMuted: audio.isMuted(),
@@ -124,6 +132,30 @@ Component({
   },
 
   methods: {
+    async hydratePackArts() {
+      try {
+        const keys = Object.keys(ART);
+        const urls = await resolvePackStaticUrls(keys.map((k) => ART[k]));
+        keys.forEach((k, i) => {
+          artUrl[k] = urls[i] || ART[k];
+        });
+        const cells = (this.data.cells || []).map((c) => ({
+          ...c,
+          art: artFor(c.points),
+        }));
+        this.setData({
+          goLiveArt: artUrl.go,
+          fxArt: artUrl[18],
+          statArtJackpot: artUrl[18],
+          statArtRemain: artUrl[1],
+          statArtCost: artUrl[2],
+          cells,
+        });
+      } catch (e) {
+        /* 回退本地路径 */
+      }
+    },
+
     _clearSpin() {
       if (this._spinTimer) {
         clearTimeout(this._spinTimer);

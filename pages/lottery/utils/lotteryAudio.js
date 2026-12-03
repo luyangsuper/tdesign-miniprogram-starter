@@ -1,3 +1,5 @@
+import { makeRemoteAudio } from '~/utils/remoteAudio';
+
 const MUTE_KEY = 'lotterySoundMuted';
 
 const SRC = {
@@ -23,36 +25,19 @@ function writeMuted(muted) {
   }
 }
 
-function make(src, volume) {
-  const ctx = wx.createInnerAudioContext({ useWebAudioImplement: true });
-  ctx.src = src;
-  ctx.volume = volume;
-  ctx.obeyMuteSwitch = true;
-  return ctx;
-}
-
-function replay(ctx) {
-  if (!ctx) return;
-  try {
-    ctx.seek(0);
-  } catch (e) {
-    /* ignore */
-  }
-  try {
-    ctx.play();
-  } catch (e) {
-    /* ignore */
-  }
-}
-
 let singleton = null;
 
 function createLotteryAudio() {
   let muted = readMuted();
-  const start = make(SRC.start, 0.7);
-  const win = make(SRC.win, 0.85);
-  const miss = make(SRC.miss, 0.75);
-  const ticks = [make(SRC.tick, 1), make(SRC.tick, 1), make(SRC.tick, 1), make(SRC.tick, 1)];
+  const start = makeRemoteAudio(SRC.start, 0.7);
+  const win = makeRemoteAudio(SRC.win, 0.85);
+  const miss = makeRemoteAudio(SRC.miss, 0.75);
+  const ticks = [
+    makeRemoteAudio(SRC.tick, 1),
+    makeRemoteAudio(SRC.tick, 1),
+    makeRemoteAudio(SRC.tick, 1),
+    makeRemoteAudio(SRC.tick, 1),
+  ];
   let tickI = 0;
 
   return {
@@ -67,37 +52,30 @@ function createLotteryAudio() {
 
     playStart() {
       if (muted) return;
-      replay(start);
+      start.play();
     },
 
     playTick() {
       if (muted) return;
-      const ctx = ticks[tickI % ticks.length];
+      const a = ticks[tickI % ticks.length];
       tickI += 1;
-      replay(ctx);
+      a.play();
     },
 
     playWin() {
       if (muted) return;
-      replay(win);
+      win.play();
     },
 
     playMiss() {
       if (muted) return;
-      replay(miss);
+      miss.play();
     },
 
     unduck() {},
 
     destroy() {
-      [start, win, miss, ...ticks].forEach((ctx) => {
-        try {
-          ctx.stop();
-          ctx.destroy();
-        } catch (e) {
-          /* ignore */
-        }
-      });
+      [start, win, miss, ...ticks].forEach((a) => a.destroy());
     },
   };
 }
