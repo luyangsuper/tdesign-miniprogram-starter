@@ -430,7 +430,6 @@
                             shape="round"
                             lazy
                             webp
-                            active="{{previewActiveMap[item.pack._id] !== false}}"
                             radius="14rpx"
                             transparent
                             data-pack-id="{{item.pack._id}}"
