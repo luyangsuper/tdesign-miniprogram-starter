@@ -43,6 +43,21 @@ function buildContentTypeCond(contentType) {
   return { contentType: raw };
 }
 
+/**
+ * 首页表情合集四宫格：原图约 540，列表缩到最长边并转 webp（体积更小；动 WebP 视云端而定）。
+ * ignore-error：处理失败时回落原图，避免整链裂图。
+ */
+const LIST_EMOJI_THUMB_EDGE = 280;
+
+function withListThumb(url, edge = LIST_EMOJI_THUMB_EDGE) {
+  const raw = String(url || '').trim();
+  if (!raw || !/^https?:\/\//i.test(raw)) return raw;
+  if (/[?&](imageMogr2|imageView2|imageSlim)\b/i.test(raw)) return raw;
+  const n = Math.max(64, Math.min(512, Math.floor(Number(edge) || LIST_EMOJI_THUMB_EDGE)));
+  const sep = raw.includes('?') ? '&' : '?';
+  return `${raw}${sep}imageMogr2/thumbnail/${n}x${n}>/format/webp/ignore-error/1`;
+}
+
 function buildKeywordCond(keyword) {
   if (!keyword) return null;
   const escaped = keyword.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -264,7 +279,10 @@ async function mapPacksWithCovers(packs, { forceRefresh = false, viralMin = 0, p
         .filter(Boolean)
         .slice(0, 6);
       previewFileIDs = pairs.map((x) => x.fileID);
-      previewUrls = pairs.map((x) => x.url);
+      // 仅表情合集列表预览缩略；头像/壁纸封面与详情下载仍用原链
+      previewUrls = pairs.map((x) =>
+        contentType === 'emoji' ? withListThumb(x.url) : x.url,
+      );
     }
     const emojiCount =
       Number(p.emojiCount) ||
