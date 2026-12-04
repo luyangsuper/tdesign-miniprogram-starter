@@ -14,7 +14,7 @@ import {
   normalizePalette,
   partThumbUrl,
   resolveFrameIndex,
-} from '~/utils/pixabotParts';
+} from './pixabotParts';
 import { encodeGifski } from '~/utils/gifskiEncode';
 
 const pathCache = new Map();

@@ -6,6 +6,8 @@
 const CONFIG_DOC = 'puzzle';
 /** 裁掉 5/6 后旧 sanitize 曾把 grid 夹成 4，污染 4×4 积分；升到 2 时恢复默认 */
 const DIFF_SCHEMA_VER = 2;
+/** 计奖次数/全通奖励默认调整：5→3、2→1；升到 1 时覆盖库内旧默认 */
+const QUOTA_SCHEMA_VER = 1;
 
 const DEFAULT_DIFFICULTIES = [
   { grid: 3, reward: 1, label: '入门', timeLimit: 90 },
@@ -14,8 +16,8 @@ const DEFAULT_DIFFICULTIES = [
 
 const DEFAULTS = {
   enabled: true,
-  dailyMaxClears: 5,
-  dailyClearBonus: 2,
+  dailyMaxClears: 3,
+  dailyClearBonus: 1,
   /** 日榜前三奖励（每个难度×玩法各结算一份；次日 0 点后发放） */
   rankRewardEnabled: true,
   rankRewardFirst: 2,
@@ -27,6 +29,7 @@ const DEFAULTS = {
   streakRewardPoints: 1,
   difficulties: DEFAULT_DIFFICULTIES,
   diffSchemaVer: DIFF_SCHEMA_VER,
+  quotaSchemaVer: QUOTA_SCHEMA_VER,
 };
 
 function clampInt(v, min, max, fallback) {
@@ -85,6 +88,7 @@ function sanitizeConfig(raw) {
     streakRewardPoints: clampInt(src.streakRewardPoints, 0, 99, DEFAULTS.streakRewardPoints),
     difficulties,
     diffSchemaVer: clampInt(src.diffSchemaVer, 0, 99, 0),
+    quotaSchemaVer: clampInt(src.quotaSchemaVer, 0, 99, 0),
   };
 }
 
@@ -103,6 +107,16 @@ function migrateDifficultyRewards(cfg) {
       };
     }),
     diffSchemaVer: DIFF_SCHEMA_VER,
+  };
+}
+
+/** 覆盖计奖次数上限与全通额外积分到当前默认 */
+function migrateQuotaRewards(cfg) {
+  return {
+    ...cfg,
+    dailyMaxClears: DEFAULTS.dailyMaxClears,
+    dailyClearBonus: DEFAULTS.dailyClearBonus,
+    quotaSchemaVer: QUOTA_SCHEMA_VER,
   };
 }
 
@@ -160,10 +174,18 @@ async function loadPuzzleConfig(db) {
         const g = exactGrid(row && row.grid);
         return g === 5 || g === 6;
       });
+      let dirty = false;
       if ((next.diffSchemaVer || 0) < DIFF_SCHEMA_VER || hasLegacyGrid) {
         next = migrateDifficultyRewards(next);
+        dirty = true;
+      }
+      if ((next.quotaSchemaVer || 0) < QUOTA_SCHEMA_VER) {
+        next = migrateQuotaRewards(next);
+        dirty = true;
+      }
+      if (dirty) {
         try {
-          await savePuzzleConfig(db, next, 'diff-schema-migrate');
+          await savePuzzleConfig(db, next, 'schema-migrate');
         } catch (e) {
           /* 读仍可用；下次再写 */
         }
@@ -180,6 +202,7 @@ async function savePuzzleConfig(db, raw, openid) {
   const next = sanitizeConfig(raw);
   // 管理端保存也标到当前 schema，避免再次被迁移覆盖
   next.diffSchemaVer = Math.max(next.diffSchemaVer || 0, DIFF_SCHEMA_VER);
+  next.quotaSchemaVer = Math.max(next.quotaSchemaVer || 0, QUOTA_SCHEMA_VER);
   const payload = {
     ...next,
     updatedAt: db.serverDate(),
@@ -202,6 +225,7 @@ module.exports = {
   DEFAULTS,
   DEFAULT_DIFFICULTIES,
   DIFF_SCHEMA_VER,
+  QUOTA_SCHEMA_VER,
   sanitizeConfig,
   publicDifficulties,
   publicRankRewards,

@@ -86,16 +86,16 @@ async function getDetail(packId, OPENID) {
     };
   });
 
-  // 浏览量：打开详情 +1（失败不影响详情返回）
+  // 浏览量：打开详情 +1；不 await，避免拖慢详情首包
   const viewCount = Math.max(0, Number(pack.viewCount) || 0) + 1;
-  try {
-    await db.collection('packs').doc(packId).update({
+  Promise.resolve(
+    db.collection('packs').doc(packId).update({
       viewCount: _.inc(1),
       updatedAt: Date.now(),
-    });
-  } catch (e) {
-    console.warn('[getPackDetail] viewCount', e.message || e);
-  }
+    }),
+  ).catch((e) => {
+    console.warn('[getPackDetail] viewCount', (e && e.message) || e);
+  });
 
   const admin = isAdminOpenid(OPENID);
   const data = {

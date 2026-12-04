@@ -23,7 +23,7 @@
       <t-tab-bar-item t-class="tab-bar-item" value="home">
         <image
           slot="icon"
-          class="custom-tab-bar__icon"
+          class="custom-tab-bar__icon {{value === 'home' ? 'custom-tab-bar__icon--active' : ''}}"
           src="{{value === 'home' ? '/static/tab/home-active.png' : '/static/tab/home.png'}}"
           mode="aspectFit"
         />
@@ -32,7 +32,7 @@
       <t-tab-bar-item t-class="tab-bar-item" value="workshop">
         <image
           slot="icon"
-          class="custom-tab-bar__icon"
+          class="custom-tab-bar__icon {{value === 'workshop' ? 'custom-tab-bar__icon--active' : ''}}"
           src="{{value === 'workshop' ? '/static/tab/workshop-active.png' : '/static/tab/workshop.png'}}"
           mode="aspectFit"
         />
@@ -41,7 +41,7 @@
       <t-tab-bar-item t-class="tab-bar-item" value="my">
         <image
           slot="icon"
-          class="custom-tab-bar__icon"
+          class="custom-tab-bar__icon {{value === 'my' ? 'custom-tab-bar__icon--active' : ''}}"
           src="{{value === 'my' ? '/static/tab/my-active.png' : '/static/tab/my.png'}}"
           mode="aspectFit"
         />

@@ -1,6 +1,6 @@
 /**
  * 本地静图（webp/png/jpg）→ GIF 临时文件
- * 统一走 gifski-wasm（高质量），微信侧经 WXWebAssembly 加载
+ * 统一走 gifski-wasm（高质量）；微信仅能加载代码包内 .wasm.br
  *
  * 注意：wx.getImageInfo 对 downloadFile 下来的 webp 常报 fail invalid，
  * 因此用 offscreen canvas + createImage 读尺寸与像素。

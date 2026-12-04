@@ -1,4 +1,4 @@
-import { makeRemoteAudio } from '~/utils/remoteAudio';
+import { makeRemoteAudio } from './remoteAudio';
 
 const MUTE_KEY = 'puzzleSoundMuted';
 

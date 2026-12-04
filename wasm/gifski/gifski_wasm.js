@@ -92,23 +92,15 @@ export function encode(frames, num_of_frames, width, height, fps, frame_duration
 }
 
 async function __wbg_load(module, imports) {
-    // 微信：字符串 = 代码包内路径
-    if (typeof module === 'string') {
-        const result = await WXWebAssembly.instantiate(module, imports);
-        if (result instanceof WXWebAssembly.Instance) {
-            return { instance: result, module: undefined };
-        }
-        return result;
+    // 微信：仅支持代码包内 .wasm / .wasm.br 路径字符串
+    if (typeof module !== 'string' || !module) {
+        throw new Error('WXWebAssembly 需要代码包内 wasm 路径');
     }
-    if (typeof Response === 'function' && module instanceof Response) {
-        const bytes = await module.arrayBuffer();
-        return await WXWebAssembly.instantiate(bytes, imports);
+    const result = await WXWebAssembly.instantiate(module, imports);
+    if (result instanceof WXWebAssembly.Instance) {
+        return { instance: result, module: undefined };
     }
-    const instance = await WXWebAssembly.instantiate(module, imports);
-    if (instance instanceof WXWebAssembly.Instance) {
-        return { instance, module };
-    }
-    return instance;
+    return result;
 }
 
 function __wbg_get_imports() {
@@ -156,7 +148,8 @@ async function __wbg_init(input) {
     if (wasm !== undefined) return wasm;
 
     if (input === undefined || input === null || input === '') {
-        input = '/wasm/gifski/gifski_wasm_bg.wasm';
+        // 包内默认用 brotli；WXWebAssembly 仅支持代码包路径
+        input = '/wasm/gifski/gifski_wasm_bg.wasm.br';
     }
     const imports = __wbg_get_imports();
     __wbg_init_memory(imports);

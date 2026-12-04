@@ -378,6 +378,14 @@ Page({
 
   onUnload() {
     this._slotUrlSeq = (this._slotUrlSeq || 0) + 1;
+    if (this._recommendDeferTimer) {
+      clearTimeout(this._recommendDeferTimer);
+      this._recommendDeferTimer = null;
+    }
+    if (this._detailShowDeferTimer) {
+      clearTimeout(this._detailShowDeferTimer);
+      this._detailShowDeferTimer = null;
+    }
     try {
       const app = getApp();
       if (app && app.eventBus) {
@@ -751,13 +759,10 @@ Page({
   },
 
   async loadDetail(packId) {
+    // 保留旧 hero，避免跳转空隙闪白；新数据到位后再换
     this.setData({
       loading: true,
-      heroSlides: [],
-      heroCurrent: 0,
       heroVideoPlaying: false,
-      recommendList: [],
-      recommendItems: [],
     });
     try {
       // 列表点进时已在 navigate 空隙预取；接住可少等一轮云函数
@@ -873,11 +878,15 @@ Page({
       wx.setNavigationBarTitle({ title: pack.title || '合集详情' });
       // 只拉当前变体原图；首屏一批，滚动再补（不用 preview 顶原图）
       this.prefetchSlotUrls(packId, { limit: SLOT_URL_FIRST });
-      this.loadRecommend(pack);
+      // 推荐延后，避免和原图换签抢带宽
+      if (this._recommendDeferTimer) clearTimeout(this._recommendDeferTimer);
+      this._recommendDeferTimer = setTimeout(() => {
+        this._recommendDeferTimer = null;
+        this.loadRecommend(pack);
+      }, 280);
     } catch (e) {
       this.setData({
         loading: false,
-        heroSlides: [],
         recommendList: [],
         recommendItems: [],
       });

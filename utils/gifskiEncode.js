@@ -1,14 +1,17 @@
 /**
  * gifski-wasm（高质量 GIF）微信小程序封装
- * wasm 胶水见 /wasm/gifski；二进制已上云，首次编码时下载到本地缓存。
  *
+ * 重要：WXWebAssembly.instantiate 只接受【代码包内】路径（.wasm / .wasm.br），
+ * 不能用云下载到 USER_DATA_PATH 的文件，否则会报 not support …
+ *
+ * 原始 .wasm 已 packOptions.ignore；包内打的是 brotli：gifski_wasm_bg.wasm.br
  * 注意：gifski-wasm 为 AGPL-3.0；至少需要 2 帧才能编码。
  */
 import initGifski, { encode as wasmEncode } from '../wasm/gifski/gifski_wasm.js';
-import { resolvePackStaticUrl } from '~/utils/packStatic';
 
-const WASM_LOCAL = '/wasm/gifski/gifski_wasm_bg.wasm';
-const WASM_CACHE = `${wx.env.USER_DATA_PATH}/gifski_wasm_bg.wasm`;
+/** 必须是代码包路径；优先 .br（体积约 1/3） */
+const WASM_PACKAGE = '/wasm/gifski/gifski_wasm_bg.wasm.br';
+const WASM_PACKAGE_FALLBACK = '/wasm/gifski/gifski_wasm_bg.wasm';
 
 let ready;
 
@@ -27,44 +30,35 @@ function framesToBuffer(frames) {
   return framesBuffer;
 }
 
-function ensureLocalWasmFile(url) {
-  return new Promise((resolve) => {
-    const fs = wx.getFileSystemManager();
-    try {
-      fs.accessSync(WASM_CACHE);
-      resolve(WASM_CACHE);
-      return;
-    } catch (e) {
-      /* need download */
-    }
-    if (!url || url === WASM_LOCAL || url.startsWith('/wasm/')) {
-      resolve(WASM_LOCAL);
-      return;
-    }
-    wx.downloadFile({
-      url,
-      filePath: WASM_CACHE,
-      success: (res) => {
-        if (res && (res.statusCode === 200 || res.statusCode === 304)) {
-          resolve(WASM_CACHE);
-          return;
-        }
-        resolve(res && res.tempFilePath ? res.tempFilePath : WASM_LOCAL);
-      },
-      fail: () => resolve(WASM_LOCAL),
-    });
-  });
+function friendlyWasmError(err) {
+  const msg = String((err && err.message) || err || '');
+  if (typeof WXWebAssembly === 'undefined') {
+    return new Error('当前环境不支持动图编码，请用真机预览');
+  }
+  if (/not support/i.test(msg)) {
+    return new Error('动图编码不可用，请用真机或升级微信后重试');
+  }
+  return err instanceof Error ? err : new Error(msg || 'GIF 初始化失败');
 }
 
 export async function ensureGifski() {
   if (!ready) {
     ready = (async () => {
-      const remote = await resolvePackStaticUrl(WASM_LOCAL);
-      const wasmPath = await ensureLocalWasmFile(remote);
-      return initGifski(wasmPath);
+      if (typeof WXWebAssembly === 'undefined') {
+        throw new Error('当前环境不支持动图编码，请用真机预览');
+      }
+      try {
+        return await initGifski(WASM_PACKAGE);
+      } catch (err) {
+        try {
+          return await initGifski(WASM_PACKAGE_FALLBACK);
+        } catch (err2) {
+          throw friendlyWasmError(err2 || err);
+        }
+      }
     })().catch((err) => {
       ready = null;
-      throw err;
+      throw friendlyWasmError(err);
     });
   }
   return ready;

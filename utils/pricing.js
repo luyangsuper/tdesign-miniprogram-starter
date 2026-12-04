@@ -1,7 +1,11 @@
 import config from '~/config';
 import { callFunction } from '~/utils/cloud';
 import { normalizeContentType, isEmojiType } from '~/utils/contentType';
-import { resolvePackStaticUrls } from '~/utils/packStatic';
+import {
+  packStaticFileId,
+  peekPackStaticUrl,
+  resolvePackStaticUrls,
+} from '~/utils/packStatic';
 
 const DEFAULT_COSTS = {
   static: 1,
@@ -478,7 +482,7 @@ function getPricingPlansFromConfig() {
   };
 }
 
-/** 云端 live 定价缓存，避免先闪 config 价再跳云端价 */
+/** 云端 live 定价缓存（本地路径）；展示前再 peek/hydrate 成临时 https */
 let _cachedPricing = null;
 
 export function cachePricingPlans(pricing) {
@@ -488,11 +492,49 @@ export function cachePricingPlans(pricing) {
   return pricing;
 }
 
+function rawPricingPlans() {
+  return _cachedPricing || getPricingPlansFromConfig();
+}
+
+/** 已上云 ignore 的图：无临时链时返回空，避免本地路径 permission denied */
+function displayIconSrc(src) {
+  const key = String(src || '').trim();
+  if (!key) return '';
+  if (/^https?:\/\//i.test(key) || key.startsWith('wxfile://') || key.startsWith('cloud://')) {
+    return key;
+  }
+  const peeked = peekPackStaticUrl(key);
+  if (peeked) return peeked;
+  if (packStaticFileId(key)) return '';
+  return key;
+}
+
+function withDisplayPricingIcons(pricing) {
+  if (!pricing || typeof pricing !== 'object') return pricing;
+  const patch = (list) =>
+    (list || []).map((item) =>
+      item && item.iconSrc != null
+        ? { ...item, iconSrc: displayIconSrc(item.iconSrc) }
+        : item,
+    );
+  const strip = pricing.pointsStrip;
+  return {
+    ...pricing,
+    vipPlans: patch(pricing.vipPlans),
+    pointPlans: patch(pricing.pointPlans),
+    pointsStrip:
+      strip && strip.iconSrc != null
+        ? { ...strip, iconSrc: displayIconSrc(strip.iconSrc) }
+        : strip,
+  };
+}
+
 /**
  * 给「我的」/ 弹层 / 兑换码页展示的定价方案（同步：优先云端缓存，否则 config）
+ * 图标走 packStatic 临时链；未换链前云端资源为空，避免裂图。
  */
 export function getPricingPlans() {
-  return _cachedPricing || getPricingPlansFromConfig();
+  return withDisplayPricingIcons(rawPricingPlans());
 }
 
 async function hydratePricingIconSrcs(pricing) {
@@ -505,16 +547,17 @@ async function hydratePricingIconSrcs(pricing) {
     ...pts.map((x) => x && x.iconSrc),
     strip && strip.iconSrc,
   ].filter(Boolean);
-  if (!locals.length) return pricing;
+  if (!locals.length) return withDisplayPricingIcons(pricing);
   const urls = await resolvePackStaticUrls(locals);
   const map = Object.create(null);
   locals.forEach((k, i) => {
-    map[k] = urls[i] || k;
+    const hit = String(urls[i] || '').trim();
+    map[k] = hit || (packStaticFileId(k) ? '' : k);
   });
   const patch = (list) =>
     (list || []).map((item) =>
       item && item.iconSrc
-        ? { ...item, iconSrc: map[item.iconSrc] || item.iconSrc }
+        ? { ...item, iconSrc: map[item.iconSrc] != null ? map[item.iconSrc] : item.iconSrc }
         : item,
     );
   return {
@@ -523,7 +566,11 @@ async function hydratePricingIconSrcs(pricing) {
     pointPlans: patch(pts),
     pointsStrip:
       strip && strip.iconSrc
-        ? { ...strip, iconSrc: map[strip.iconSrc] || strip.iconSrc }
+        ? {
+            ...strip,
+            iconSrc:
+              map[strip.iconSrc] != null ? map[strip.iconSrc] : strip.iconSrc,
+          }
         : strip,
   };
 }
@@ -536,20 +583,20 @@ export async function loadPricingPlans() {
     const res = await callFunction('adminManagePricing', { action: 'public' });
     const products = (res && res.products) || [];
     if (products.length) {
-      const built = cachePricingPlans(buildPricingPlansFromProducts(products));
-      return hydratePricingIconSrcs(built);
+      cachePricingPlans(buildPricingPlansFromProducts(products));
     }
   } catch (e) {
     console.warn('loadPricingPlans', e && e.message);
   }
-  return hydratePricingIconSrcs(getPricingPlans());
+  return hydratePricingIconSrcs(rawPricingPlans());
 }
 
-/** 用 login 返回的 pricingProducts 组装 */
+/** 用 login 返回的 pricingProducts 组装（展示用，含已缓存的图标临时链） */
 export function pricingFromLoginPayload(loginRes) {
   const products = loginRes && loginRes.pricingProducts;
   if (Array.isArray(products) && products.length) {
-    return cachePricingPlans(buildPricingPlansFromProducts(products));
+    cachePricingPlans(buildPricingPlansFromProducts(products));
+    return getPricingPlans();
   }
   return null;
 }

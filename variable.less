@@ -1,3 +1,21 @@
+// 轻交互动效（全站统一）
+@ui-press-scale: 0.985;
+@ui-motion-fast: 0.18s;
+@ui-motion-enter: 0.3s;
+@ui-ease-out: cubic-bezier(0.32, 0.72, 0, 1);
+
+.ui-fade-up() {
+  animation: ui-fade-up @ui-motion-enter @ui-ease-out both;
+}
+
+.ui-press() {
+  transition: transform @ui-motion-fast ease, opacity @ui-motion-fast ease;
+  &:active,
+  &--press {
+    transform: scale(@ui-press-scale);
+  }
+}
+
 // 布局尺寸（与主题无关）
 @navbar-padding-top: 20px;
 @nav-bar-height: 60px;

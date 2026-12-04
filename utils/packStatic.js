@@ -1,5 +1,6 @@
 /**
- * 解析「已上云、打包 ignore」的静态资源：优先临时 https，失败回退本地路径。
+ * 解析「已上云、打包 ignore」的静态资源：只返回可播/可显的临时 https。
+ * 已登记上云的资源失败时不要回退本地路径（ignore 后会 readFile permission denied）。
  */
 import { getTempFileURLs } from '~/utils/cloud';
 import { peekTempUrl, rememberTempUrl } from '~/utils/tempUrlCache';
@@ -50,7 +51,8 @@ export async function resolvePackStaticUrl(localPath) {
   } catch (e) {
     console.warn('[packStatic] resolve', key, e);
   }
-  return key;
+  // 已上云：勿回退本地，避免 ignore 资源触发 permission denied
+  return '';
 }
 
 /**

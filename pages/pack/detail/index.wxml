@@ -386,7 +386,7 @@
               <view
                 wx:elif="{{item.type === 'ad' && !item.hidden && showRecommendAd && recommendAdUnitId}}"
                 class="detail__recommend-item detail__recommend-ad"
-                style="width: {{recommendAdWidth}}px; height: {{recommendAdHeight}}px;"
+                style="width: {{recommendAdWidth}}px;"
               >
                 <ad-custom
                   unit-id="{{recommendAdUnitId}}"

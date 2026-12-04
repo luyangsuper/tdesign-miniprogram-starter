@@ -6,7 +6,7 @@ import {
   fileSize,
   probeImage,
 } from '../../utils/imageTool';
-import { convertLocalImageToGif } from '../../utils/imageToGif';
+import { convertLocalImageToGif } from '~/utils/imageToGif';
 import { unlockImageExport } from '../imageGate';
 
 const shell = createShellMethods();

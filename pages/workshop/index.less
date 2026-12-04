@@ -45,6 +45,7 @@
   display: flex;
   flex-direction: column;
   gap: 6rpx;
+  .ui-fade-up();
 }
 
 .workshop__banner-kicker {
@@ -79,12 +80,33 @@
   box-shadow: 0 6rpx 18rpx rgba(15, 23, 42, 0.04);
   overflow: hidden;
   box-sizing: border-box;
-  transition: transform 0.12s ease, opacity 0.12s ease, box-shadow 0.12s ease;
+  transition: transform @ui-motion-fast ease, opacity @ui-motion-fast ease,
+    box-shadow @ui-motion-fast ease;
+  .ui-fade-up();
+}
+
+.workshop__list > .workshop__card:nth-of-type(1) {
+  animation-delay: 0.03s;
+}
+.workshop__list > .workshop__card:nth-of-type(2) {
+  animation-delay: 0.07s;
+}
+.workshop__list > .workshop__card:nth-of-type(3) {
+  animation-delay: 0.11s;
+}
+.workshop__list > .workshop__card:nth-of-type(4) {
+  animation-delay: 0.15s;
+}
+.workshop__list > .workshop__card:nth-of-type(5) {
+  animation-delay: 0.19s;
+}
+.workshop__list > .workshop__card:nth-of-type(6) {
+  animation-delay: 0.23s;
 }
 
 .workshop__card--hover {
   opacity: 0.9;
-  transform: scale(0.985);
+  transform: scale(@ui-press-scale);
   box-shadow: 0 2rpx 10rpx rgba(15, 23, 42, 0.08);
   background: rgba(7, 193, 96, 0.04);
 }
@@ -294,7 +316,7 @@
 
 .workshop__native-ad {
   margin: 4rpx 0 2rpx;
-  overflow: hidden;
+  overflow: visible;
   border-radius: 16rpx;
   background: transparent;
 }

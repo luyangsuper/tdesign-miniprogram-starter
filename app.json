@@ -73,6 +73,11 @@
       "root": "pages/library",
       "name": "library",
       "pages": ["index", "source/index"]
+    },
+    {
+      "root": "pages/avatar",
+      "name": "avatar",
+      "pages": ["edit/index"]
     }
   ],
   "darkmode": true,
@@ -121,7 +126,7 @@
     },
     "pages/my/index": {
       "network": "all",
-      "packages": ["history", "about", "lottery"]
+      "packages": ["history", "about", "lottery", "avatar"]
     }
   }
 }

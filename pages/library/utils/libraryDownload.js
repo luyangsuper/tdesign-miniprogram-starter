@@ -11,7 +11,7 @@ import {
   resolveLibraryBillFormat,
   shouldConvertDownloadToGif,
 } from './library';
-import { convertLocalImageToGif } from './imageToGif';
+import { convertLocalImageToGif } from '~/utils/imageToGif';
 
 async function refundLibraryCharge(fromVip, fromPoints, itemId, onEntitlement) {
   if (!fromVip && !fromPoints) return;

@@ -339,13 +339,13 @@
               </scroll-view>
             </view>
 
-            <block wx:if="{{!loading && list.length}}">
+            <block wx:if="{{!loading && listCount}}">
               <view class="home__feed" style="gap: {{rowGap}}px;">
                 <block wx:for="{{feedBlocks}}" wx:key="key">
                   <!-- 表情 / 头像：四预览行（与上方 pane 左右 padding 对齐，不再叠一层） -->
                   <view
                     wx:if="{{item.type === 'row' && item.pack}}"
-                    class="home__pack-row {{item.pack.moodId ? 'home__pack-row--mood-' + item.pack.moodId : ''}} {{selectMode && selectedMap[item.pack._id] ? 'home__pack-row--selected' : ''}} {{selectMode && batchContentType && (item.pack.contentType || 'emoji') !== batchContentType && !selectedMap[item.pack._id] ? 'home__pack-row--disabled' : ''}}"
+                    class="home__pack-row {{feedEnter ? 'home__pack-row--enter' : ''}} {{item.pack.moodId ? 'home__pack-row--mood-' + item.pack.moodId : ''}} {{selectMode && selectedMap[item.pack._id] ? 'home__pack-row--selected' : ''}} {{selectMode && batchContentType && (item.pack.contentType || 'emoji') !== batchContentType && !selectedMap[item.pack._id] ? 'home__pack-row--disabled' : ''}}"
                     data-pack-id="{{item.pack._id}}"
                     data-id="{{item.pack._id}}"
                     bindtap="onOpenPackRow"
@@ -429,7 +429,6 @@
                             mode="aspectFill"
                             shape="round"
                             lazy
-                            webp
                             radius="14rpx"
                             transparent
                             data-pack-id="{{item.pack._id}}"
@@ -446,7 +445,7 @@
                   </view>
 
                   <!-- 混合流中的单张壁纸卡 -->
-                  <view wx:elif="{{item.type === 'card' && item.pack}}" class="home__feed-card">
+                  <view wx:elif="{{item.type === 'card' && item.pack}}" class="home__feed-card {{feedEnter ? 'home__feed-enter' : ''}}">
                     <pack-card
                       packId="{{item.pack._id}}"
                       title="{{item.pack.title}}"
@@ -475,7 +474,7 @@
                   <!-- 纯壁纸：两列封面网格（可夹广告） -->
                   <view
                     wx:elif="{{item.type === 'wall-grid'}}"
-                    class="home__wall-grid"
+                    class="home__wall-grid {{feedEnter ? 'home__feed-enter' : ''}}"
                     style="gap: {{listGap}}px;"
                   >
                     <block wx:for="{{item.packs}}" wx:for-item="pack" wx:key="_id">

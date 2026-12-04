@@ -1,8 +1,10 @@
 /**
  * 把 gifski-wasm 的 wasm-bindgen 胶水改成微信小程序可用（WXWebAssembly + 代码包路径）
+ * 并生成 .wasm.br（打进代码包；原始 .wasm 可 ignore）
  */
 import fs from 'fs';
 import path from 'path';
+import { brotliCompressSync, constants } from 'zlib';
 import { fileURLToPath } from 'url';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -34,23 +36,15 @@ s = s.replace(
 );
 
 const newLoad = `async function __wbg_load(module, imports) {
-    // 微信：字符串 = 代码包内路径
-    if (typeof module === 'string') {
-        const result = await WXWebAssembly.instantiate(module, imports);
-        if (result instanceof WXWebAssembly.Instance) {
-            return { instance: result, module: undefined };
-        }
-        return result;
+    // 微信：仅支持代码包内 .wasm / .wasm.br 路径字符串
+    if (typeof module !== 'string' || !module) {
+        throw new Error('WXWebAssembly 需要代码包内 wasm 路径');
     }
-    if (typeof Response === 'function' && module instanceof Response) {
-        const bytes = await module.arrayBuffer();
-        return await WXWebAssembly.instantiate(bytes, imports);
+    const result = await WXWebAssembly.instantiate(module, imports);
+    if (result instanceof WXWebAssembly.Instance) {
+        return { instance: result, module: undefined };
     }
-    const instance = await WXWebAssembly.instantiate(module, imports);
-    if (instance instanceof WXWebAssembly.Instance) {
-        return { instance, module };
-    }
-    return instance;
+    return result;
 }`;
 
 if (!/async function __wbg_load\(/.test(s)) {
@@ -62,7 +56,8 @@ const newInit = `async function __wbg_init(input) {
     if (wasm !== undefined) return wasm;
 
     if (input === undefined || input === null || input === '') {
-        input = '/wasm/gifski/gifski_wasm_bg.wasm';
+        // 包内默认用 brotli；WXWebAssembly 仅支持代码包路径
+        input = '/wasm/gifski/gifski_wasm_bg.wasm.br';
     }
     const imports = __wbg_get_imports();
     __wbg_init_memory(imports);
@@ -76,10 +71,19 @@ if (!/async function __wbg_init\(/.test(s)) {
 s = s.replace(/async function __wbg_init\([\s\S]*?\n\}/, newInit);
 
 fs.writeFileSync(path.join(outDir, 'gifski_wasm.js'), s);
+
+const wasmPath = path.join(outDir, 'gifski_wasm_bg.wasm');
+const brPath = path.join(outDir, 'gifski_wasm_bg.wasm.br');
+const br = brotliCompressSync(fs.readFileSync(wasmPath), {
+  params: { [constants.BROTLI_PARAM_QUALITY]: 11 },
+});
+fs.writeFileSync(brPath, br);
+
 console.log('ok', {
-  wasm: fs.statSync(path.join(outDir, 'gifski_wasm_bg.wasm')).size,
+  wasm: fs.statSync(wasmPath).size,
+  br: fs.statSync(brPath).size,
   hasWX: s.includes('WXWebAssembly'),
-  hasPath: s.includes('/wasm/gifski/gifski_wasm_bg.wasm'),
+  hasPath: s.includes('/wasm/gifski/gifski_wasm_bg.wasm.br'),
   noMeta: !s.includes('import.meta'),
   noFetch: !s.includes('fetch(input)'),
 });

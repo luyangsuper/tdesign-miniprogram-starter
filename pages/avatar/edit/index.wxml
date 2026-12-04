@@ -1,0 +1,168 @@
+<page-meta page-style="{{themeStyle}}" />
+<view class="pixabot-page" style="{{themeStyle}};{{navBarStyle}}">
+  <t-navbar
+    fixed="{{true}}"
+    placeholder="{{true}}"
+    z-index="{{500}}"
+    left-arrow
+    custom-style="{{navBarStyle}}"
+    bind:go-back="onBack"
+  >
+    <view slot="title" class="pixabot-page__nav-title">创作像素头像</view>
+  </t-navbar>
+
+  <view class="pixabot-sheet">
+    <text class="pixabot-sheet__hint">设头像 {{pixabotCost}} 积分（动态需会员）· 微信头像免费</text>
+
+    <view class="pixabot-sheet__preview-wrap">
+      <view class="pixabot-sheet__preview-stage">
+        <image
+          wx:if="{{pixabotPreviewUrl}}"
+          class="pixabot-sheet__preview-img"
+          src="{{pixabotPreviewUrl}}"
+          mode="aspectFit"
+        />
+        <view wx:if="{{pixabotPreviewLoading}}" class="pixabot-sheet__preview-loading">
+          <t-loading theme="circular" size="40rpx" text="生成预览" />
+        </view>
+      </view>
+      <view class="pixabot-sheet__id-row">
+        <text class="pixabot-sheet__id">#{{pixabotId}}</text>
+        <view class="pixabot-sheet__id-copy" bind:tap="onPixabotCopyId" hover-class="pixabot-sheet__id-copy--press">
+          <kubai-icon name="copy" size="28rpx" color="#999999" />
+          <text>复制</text>
+        </view>
+      </view>
+    </view>
+
+    <view class="pixabot-sheet__formats">
+      <view
+        class="pixabot-sheet__format-cell"
+        wx:for="{{pixabotFormatTabs}}"
+        wx:key="id"
+      >
+        <t-check-tag
+          t-class="pixabot-sheet__format {{pixabotFormat === item.id ? 'pixabot-sheet__format--on' : ''}}"
+          size="medium"
+          shape="round"
+          variant="outline"
+          content="{{item.label}}"
+          checked="{{pixabotFormat === item.id}}"
+          data-format="{{item.id}}"
+          bind:change="onPixabotFormatChange"
+        />
+      </view>
+    </view>
+    <text class="pixabot-sheet__format-hint">{{pixabotFormatHint}}</text>
+
+    <view class="pixabot-sheet__colors">
+      <scroll-view
+        class="pixabot-sheet__colors-scroll"
+        scroll-x
+        enhanced
+        show-scrollbar="{{false}}"
+        enable-flex
+      >
+        <view class="pixabot-sheet__colors-row">
+          <view
+            wx:for="{{pixabotHuePresets}}"
+            wx:key="id"
+            class="pixabot-sheet__swatch-wrap {{pixabotHuePresetId === item.id ? 'pixabot-sheet__swatch-wrap--on' : ''}}"
+            data-id="{{item.id}}"
+            bind:tap="onPixabotHuePick"
+            hover-class="pixabot-sheet__swatch-wrap--press"
+          >
+            <view
+              class="pixabot-sheet__swatch"
+              style="background: {{item.swatch}};"
+            >
+              <text class="pixabot-sheet__swatch-label">{{item.label}}</text>
+            </view>
+            <view
+              wx:if="{{pixabotHuePresetId === item.id}}"
+              class="pixabot-sheet__swatch-check"
+            />
+          </view>
+        </view>
+      </scroll-view>
+    </view>
+
+    <view class="pixabot-sheet__tabs">
+      <view
+        class="pixabot-sheet__tab-cell"
+        wx:for="{{pixabotCategoryTabs}}"
+        wx:key="id"
+      >
+        <t-check-tag
+          t-class="pixabot-sheet__tab {{pixabotCategory === item.id ? 'pixabot-sheet__tab--on' : ''}}"
+          size="medium"
+          shape="round"
+          variant="light"
+          content="{{item.label}}"
+          checked="{{pixabotCategory === item.id}}"
+          data-id="{{item.id}}"
+          bind:change="onPixabotCategoryChange"
+        />
+      </view>
+    </view>
+
+    <scroll-view
+      class="pixabot-sheet__parts"
+      scroll-x
+      enhanced
+      show-scrollbar="{{false}}"
+      enable-flex
+    >
+      <view class="pixabot-sheet__parts-row">
+        <view
+          class="pixabot-sheet__part {{pixabotSelectedIndex === item.index ? 'pixabot-sheet__part--on' : ''}}"
+          wx:for="{{pixabotPartOptions}}"
+          wx:key="name"
+          data-index="{{item.index}}"
+          bind:tap="onPixabotPartPick"
+        >
+          <image
+            class="pixabot-sheet__part-img"
+            src="{{item.thumb}}"
+            mode="aspectFit"
+          />
+        </view>
+      </view>
+    </scroll-view>
+
+    <view class="pixabot-sheet__actions">
+      <t-button
+        t-class="pixabot-sheet__btn-shuffle"
+        theme="default"
+        variant="outline"
+        size="large"
+        icon="refresh"
+        content="随机"
+        disabled="{{pixabotSetting}}"
+        bind:tap="onPixabotShuffle"
+      />
+      <t-button
+        t-class="pixabot-sheet__btn-set"
+        theme="primary"
+        size="large"
+        content="{{pixabotSetLabel}}"
+        loading="{{pixabotSetting}}"
+        disabled="{{pixabotSetting}}"
+        bind:tap="onPixabotSetAvatar"
+      />
+    </view>
+    <view class="pixabot-sheet__actions pixabot-sheet__actions--second">
+      <button
+        class="pixabot-sheet__wx-outline"
+        open-type="chooseAvatar"
+        bind:chooseavatar="onChooseAvatar"
+        disabled="{{pixabotSetting}}"
+        hover-class="pixabot-sheet__wx-outline--press"
+      >
+        <t-icon name="logo-wechat-stroke" size="36rpx" />
+        <text>用微信头像</text>
+      </button>
+    </view>
+    <text class="pixabot-sheet__credit">离屏合成图片预览 · 部件来自 Pixabots</text>
+  </view>
+</view>

@@ -280,7 +280,10 @@ Page({
   data: {
     enable: false,
     loading: true,
-    list: [],
+    /** 列表真源在 this._list，避免与 feedBlocks 双份 setData */
+    listCount: 0,
+    /** 列表首屏/换筛入场动画开关（短时） */
+    feedEnter: false,
     columns: [[], []],
     /** 混合信息流：row / card / wall-grid / ad */
     feedBlocks: [],
@@ -936,8 +939,14 @@ Page({
     }
   },
 
+  /** 列表真源（不进 setData） */
+  getList() {
+    return this._list || [];
+  },
+
   onLoad(options) {
     this._listCache = Object.create(null);
+    this._list = [];
     this._listSeq = 0;
     this._catSeq = 0;
     // 氛围 GIF 走云存储临时链，不进包体
@@ -987,11 +996,7 @@ Page({
     this.setData({ previewRowCount: resolvePreviewRowCount() });
     this.updateLayout();
     this.updateScrollerHeight();
-    this.refreshAdmin();
-    this.ensureLibBannerThumbs();
-    this.loadDailyFeed();
-    this.syncWhatsNewBadge();
-    // 有保存偏好则先套默认筛选，再出快照壳 / 拉列表
+    // 有保存偏好则先套默认筛选，再出快照壳 / 拉列表（列表优先占网）
     this.applyHomePrefOnBoot();
     this.hydrateFromSnapshot();
     this.loadCategories();
@@ -1000,10 +1005,23 @@ Page({
     setTimeout(() => this.measureFixedBar(), 50);
     // 预热常用分包（与 preloadRule 互补；点太早时仍可能等下载）
     warmSubpackages(['pack', 'library']);
+    // 非首屏请求延后，减少与 listPacks 抢带宽
+    if (this._homeBootDeferTimer) clearTimeout(this._homeBootDeferTimer);
+    this._homeBootDeferTimer = setTimeout(() => {
+      this._homeBootDeferTimer = null;
+      this.refreshAdmin();
+      this.ensureLibBannerThumbs();
+      this.loadDailyFeed();
+      this.syncWhatsNewBadge();
+    }, 120);
   },
 
   onUnload() {
     this.stopActivityGiftPoll();
+    if (this._homeBootDeferTimer) {
+      clearTimeout(this._homeBootDeferTimer);
+      this._homeBootDeferTimer = null;
+    }
     if (this._backTopSyncTimer) {
       clearTimeout(this._backTopSyncTimer);
       this._backTopSyncTimer = null;
@@ -1283,7 +1301,7 @@ Page({
     const cols = this.data.columnCount || 2;
     const rowN = this.data.previewRowCount || resolvePreviewRowCount();
     return buildFeedBlocks(
-      list || this.data.list || [],
+      list || this.getList() || [],
       cols,
       resolveHomeFeedAdEvery(cols),
       !!showAds,
@@ -1294,7 +1312,7 @@ Page({
   applyPreviewRowCount(force) {
     const n = resolvePreviewRowCount();
     if (!force && n === this.data.previewRowCount) return;
-    const list = (this.data.list || []).map((item) =>
+    const list = (this.getList() || []).map((item) =>
       isPreviewRowPack(item) ? enrichPreviewRowPack(item, n) : item,
     );
     const showAds = shouldShowHomeFeedAds() && !this.data.selectMode;
@@ -1351,10 +1369,10 @@ Page({
       nativeAdUnitId,
       showFeedAds,
     };
-    if (this.data.list && this.data.list.length) {
+    if (this.getList() && this.getList().length) {
       patch.previewRowCount = resolvePreviewRowCount();
       patch.feedBlocks = buildFeedBlocks(
-        this.data.list,
+        this.getList(),
         columnCount,
         resolveHomeFeedAdEvery(columnCount),
         showFeedAds && !this.data.selectMode,
@@ -1370,7 +1388,7 @@ Page({
     const adsOn = show && !this.data.selectMode;
     const gateSame =
       this.data.showFeedAds === show && this.data.nativeAdUnitId === unitId;
-    const needBlocks = !!(this.data.list && this.data.list.length);
+    const needBlocks = !!(this.getList() && this.getList().length);
     // 广告开关/列数/多选未变时不要重建瀑布流块，避免回首页卡一下
     if (
       gateSame &&
@@ -1387,7 +1405,7 @@ Page({
       nativeAdUnitId: unitId,
     };
     if (needBlocks) {
-      patch.feedBlocks = this.feedBlocksFrom(this.data.list, adsOn);
+      patch.feedBlocks = this.feedBlocksFrom(this.getList(), adsOn);
     }
     this.setData(patch);
   },
@@ -1415,11 +1433,10 @@ Page({
     this.setData({ feedBlocks });
   },
 
-  /** 氛围 GIF 换签后回填已渲染行的 overlay */
-  async ensureMoodOverlays() {
+  /** 氛围 GIF 换签后回填已渲染行的 overlay（冷启动用缓存；管理端换素材后再 force） */
+  async ensureMoodOverlays(opts = {}) {
     try {
-      // force：换云端 GIF 后清掉旧临时链，避免仍显示上一版
-      await ensurePackMoodOverlayUrls({ force: true });
+      await ensurePackMoodOverlayUrls({ force: !!opts.force });
     } catch (e) {
       return;
     }
@@ -1503,11 +1520,12 @@ Page({
         : base;
     };
     const safeList = (list || []).map(normalizePack);
+    this._list = safeList;
     const showAds = shouldShowHomeFeedAds() && !this.data.selectMode;
     const feedBlocks = this.feedBlocksFrom(safeList, showAds);
     // 不在每次列表更新里写 enable，避免误触 refresher-triggered 抖动
     const patch = {
-      list: safeList,
+      listCount: safeList.length,
       feedBlocks,
       showFeedAds: shouldShowHomeFeedAds(),
       nativeAdUnitId: getNativeHomeFeedAdUnitId(),
@@ -1519,6 +1537,15 @@ Page({
     };
     if (Object.prototype.hasOwnProperty.call(payload, 'enable')) {
       patch.enable = payload.enable;
+    }
+    // 仅整表刷新（reset）播入场，封面换签 / 分页追加不重播
+    if (payload.enter === true && !loading && safeList.length > 0) {
+      patch.feedEnter = true;
+      if (this._feedEnterTimer) clearTimeout(this._feedEnterTimer);
+      this._feedEnterTimer = setTimeout(() => {
+        this._feedEnterTimer = null;
+        if (this.data.feedEnter) this.setData({ feedEnter: false });
+      }, 420);
     }
     this.setData(patch);
   },
@@ -1676,7 +1703,7 @@ Page({
       categoryId: this.data.categoryId,
       contentType: this.data.contentType || CONTENT_TYPE_ALL,
       keyword: '',
-      list: listState.list || this.data.list || [],
+      list: listState.list || this.getList() || [],
       page: listState.page != null ? listState.page : this.data.page,
       hasMore:
         listState.hasMore != null ? listState.hasMore : this.data.hasMore,
@@ -2285,7 +2312,7 @@ Page({
   resolveSelectedContentType(selectedMap) {
     const map = selectedMap || {};
     let locked = '';
-    (this.data.list || []).some((item) => {
+    (this.getList() || []).some((item) => {
       if (!item || !map[item._id]) return false;
       locked = normalizeContentType(item.contentType);
       return true;
@@ -2301,7 +2328,7 @@ Page({
     let selectedCount = 0;
     let approxCount = 0;
     let approxCost = 0;
-    (this.data.list || []).forEach((item) => {
+    (this.getList() || []).forEach((item) => {
       if (!item || !map[item._id]) return;
       selectedCount += 1;
       const itemType = normalizeContentType(item.contentType);
@@ -2356,7 +2383,7 @@ Page({
         batchMetaText: '已选 0 个合集',
         batchVariant: 'static',
         showFeedAds: showAds,
-        feedBlocks: this.feedBlocksFrom(this.data.list, showAds),
+        feedBlocks: this.feedBlocksFrom(this.getList(), showAds),
       });
       return;
     }
@@ -2372,7 +2399,7 @@ Page({
       batchShowVariant: false,
       batchMetaText: '请选择同一类型的合集',
       batchVariant: 'static',
-      feedBlocks: this.feedBlocksFrom(this.data.list, false),
+      feedBlocks: this.feedBlocksFrom(this.getList(), false),
     });
   },
 
@@ -2380,7 +2407,7 @@ Page({
     if (!this.data.selectMode || this.data.batchSaving) return;
     const packId = e.detail && e.detail.packId;
     if (!packId) return;
-    const pack = (this.data.list || []).find((p) => p && p._id === packId);
+    const pack = (this.getList() || []).find((p) => p && p._id === packId);
     if (!pack) return;
     const packType = normalizeContentType(pack.contentType);
     const selectedMap = { ...(this.data.selectedMap || {}) };
@@ -2527,7 +2554,7 @@ Page({
     const lockedType =
       this.data.batchContentType || this.resolveSelectedContentType(selectedMap);
     // 列表侧再校一遍：禁止不同类型混下
-    const mixedInList = (this.data.list || []).some((item) => {
+    const mixedInList = (this.getList() || []).some((item) => {
       if (!item || !selectedMap[item._id]) return false;
       return normalizeContentType(item.contentType) !== normalizeContentType(lockedType);
     });
@@ -2741,10 +2768,13 @@ Page({
     const patchItem = (item) =>
       item && item._id === packId ? { ...item, coverRatio: ratio } : item;
 
-    const list = (this.data.list || []).map(patchItem);
+    const list = (this.getList() || []).map(patchItem);
+    this._list = list;
     const showAds = shouldShowHomeFeedAds() && !this.data.selectMode;
-    const feedBlocks = this.feedBlocksFrom(list, showAds);
-    this.setData({ list, feedBlocks });
+    this.setData({
+      listCount: list.length,
+      feedBlocks: this.feedBlocksFrom(list, showAds),
+    });
 
     const cacheKey = listCacheKey(
       this.data.categoryId,
@@ -2785,10 +2815,13 @@ Page({
         slides: [url],
       };
     };
-    const list = (this.data.list || []).map(patchItem);
+    const list = (this.getList() || []).map(patchItem);
+    this._list = list;
     const showAds = shouldShowHomeFeedAds() && !this.data.selectMode;
-    const feedBlocks = this.feedBlocksFrom(list, showAds);
-    this.setData({ list, feedBlocks });
+    this.setData({
+      listCount: list.length,
+      feedBlocks: this.feedBlocksFrom(list, showAds),
+    });
     const cacheKey = listCacheKey(
       this.data.categoryId,
       this.data.keyword,
@@ -2830,10 +2863,13 @@ Page({
         previewReloadKeys: reloadKeys,
       };
     };
-    const list = (this.data.list || []).map(patchItem);
+    const list = (this.getList() || []).map(patchItem);
+    this._list = list;
     const showAds = shouldShowHomeFeedAds() && !this.data.selectMode;
-    const feedBlocks = this.feedBlocksFrom(list, showAds);
-    this.setData({ list, feedBlocks });
+    this.setData({
+      listCount: list.length,
+      feedBlocks: this.feedBlocksFrom(list, showAds),
+    });
     const cacheKey = listCacheKey(
       this.data.categoryId,
       this.data.keyword,
@@ -2869,7 +2905,7 @@ Page({
     const packId = String(detail.packId || '').trim();
     if (!packId) return;
     const item =
-      (this.data.list || []).find((row) => row && row._id === packId) || null;
+      (this.getList() || []).find((row) => row && row._id === packId) || null;
     const coverFileID = String(
       (item && item.coverFileID) || detail.coverFileID || '',
     ).trim();
@@ -2919,6 +2955,7 @@ Page({
           page: cached.page,
           hasMore: cached.hasMore,
           total: cached.total,
+          enter: true,
         });
         const cacheFresh = cached.at > 0 && Date.now() - cached.at < LIST_CACHE_TTL;
         const coversOk =
@@ -2943,7 +2980,7 @@ Page({
           loading: true,
         });
       }
-    } else if (reset && force && !this.data.list.length) {
+    } else if (reset && force && !this.getList().length) {
       this.setData({ loading: true, loadingMore: false, page: 1, hasMore: true });
     }
 
@@ -3022,13 +3059,13 @@ Page({
       let incoming = withRatio;
       if (!reset) {
         const seen = new Set(
-          (this.data.list || []).map((row) => row && row._id).filter(Boolean),
+          (this.getList() || []).map((row) => row && row._id).filter(Boolean),
         );
         incoming = (withRatio || []).filter(
           (row) => row && row._id && !seen.has(row._id),
         );
       }
-      const nextList = reset ? withRatio : this.data.list.concat(incoming);
+      const nextList = reset ? withRatio : this.getList().concat(incoming);
       const nextPage = page + 1;
       const nextTotal = Number(total) >= 0 ? Number(total) : nextList.length;
 
@@ -3047,6 +3084,7 @@ Page({
         total: nextTotal,
         // 分页追加：不重排已有列，避免旧卡片重挂封面空白
         appendItems: reset ? null : incoming,
+        enter: !!reset,
       });
       // 用列表真实 total 校准分类 count，避免角标残留其它类型的数字
       if (reset && !keyword) {

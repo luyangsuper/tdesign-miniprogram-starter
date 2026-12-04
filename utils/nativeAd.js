@@ -191,12 +191,13 @@ export function shouldShowLibraryGridAds() {
 }
 
 /**
- * 四列素材网格：每隔 every 条插入一条占两格的广告
+ * 四列素材网格：每隔 every 条插入一条通栏广告（整行，不插在半行以免留白）
  * @param {Array} items
  * @param {number} every
  * @param {boolean} showAds
  */
 export function injectLibraryGridAds(items, every, showAds) {
+  const COLS = 4;
   const list = Array.isArray(items) ? items : [];
   const n = Math.max(0, Number(every) || 0);
   if (!showAds || n <= 0 || !list.length) {
@@ -208,13 +209,17 @@ export function injectLibraryGridAds(items, every, showAds) {
   }
   const out = [];
   let adSeq = 0;
+  let pendingAd = false;
   list.forEach((item, i) => {
     out.push({
       ...item,
       isAd: false,
       hidden: false,
     });
-    if ((i + 1) % n === 0 && i + 1 < list.length) {
+    const count = i + 1;
+    if (count % n === 0 && count < list.length) pendingAd = true;
+    // 等到整行结束再插入，避免半行空洞
+    if (pendingAd && count % COLS === 0 && count < list.length) {
       out.push({
         _id: `lib-grid-ad-${adSeq}`,
         key: `lib-grid-ad-${adSeq}`,
@@ -223,6 +228,7 @@ export function injectLibraryGridAds(items, every, showAds) {
         name: '',
       });
       adSeq += 1;
+      pendingAd = false;
     }
   });
   return out;

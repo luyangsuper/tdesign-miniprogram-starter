@@ -71,6 +71,10 @@
         "value": "wasm/gifski/gifski_wasm_bg.wasm"
       },
       {
+        "type": "file",
+        "value": "node_modules/gifski-wasm/**/*"
+      },
+      {
         "type": "folder",
         "value": "static/pricing"
       },

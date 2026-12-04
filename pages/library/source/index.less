@@ -86,9 +86,11 @@
   }
 
   &__cell--ad {
-    /* 四列网格里占两格宽，放横版原生广告 */
-    grid-column: span 2;
+    /* 通栏：占满整行，不跟素材格并排 */
+    grid-column: 1 / -1;
     pointer-events: auto;
+    align-items: stretch;
+    gap: 0;
   }
 
   &__thumb-wrap {
@@ -203,25 +205,22 @@
     min-width: 0;
   }
 
-  /* 两格合并：约 2:1 横版槽，适配流量主横版模板 */
+  /* 通栏广告：只控宽度，高度由原生模板等比撑开 */
   &__ad-wrap {
-    aspect-ratio: 2 / 1;
-    display: flex;
-    align-items: center;
-    justify-content: center;
+    width: 100%;
+    height: auto;
+    min-height: 0;
+    overflow: visible;
+    display: block;
     padding: 0;
-    background: var(--td-bg-color-secondarycontainer);
+    border-radius: 16rpx;
+    background: transparent;
 
     ad-custom {
       width: 100% !important;
-      height: 100% !important;
+      height: auto !important;
       display: block;
     }
-  }
-
-  &__name--ad {
-    color: var(--td-text-color-placeholder);
-    font-size: 20rpx;
   }
 
   &__thumb,

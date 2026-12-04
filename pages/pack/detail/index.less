@@ -12,6 +12,7 @@
     background: var(--td-bg-color-secondarycontainer);
     overflow: hidden;
     position: relative;
+    animation: detail-fade-in 0.28s ease both;
     --td-swiper-radius: 0;
     --td-swiper-nav-btn-color: #fff;
     --td-swiper-nav-btn-bg-color: rgba(0, 0, 0, 0.45);
@@ -337,17 +338,16 @@
     box-shadow: 0 4rpx 16rpx rgba(0, 0, 0, 0.06);
   }
 
-  /* 横滑横版广告：宽卡 + 固定 16:9，避免塞进竖卡方框被压扁 */
+  /* 横滑横版广告：只定宽度，高度交给原生模板（勿写死 16:9） */
   &__recommend-ad {
     box-sizing: border-box;
     padding: 0;
-    overflow: hidden;
+    overflow: visible;
     background: var(--td-bg-color-container);
 
     ad-custom {
       display: block;
       width: 100%;
-      height: 100%;
     }
   }
 
@@ -706,7 +706,7 @@
 
   &__native-ad {
     margin: 8rpx 24rpx 16rpx;
-    overflow: hidden;
+    overflow: visible;
     border-radius: 16rpx;
     background: transparent;
   }

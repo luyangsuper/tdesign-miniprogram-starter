@@ -138,19 +138,18 @@
 
       <view wx:else class="lib-src__grid">
         <block wx:for="{{displayList}}" wx:key="_id">
-          <!-- 两格宽横版广告（无正方形模板时合并两格） -->
+          <!-- 通栏原生广告（整行，不占素材格） -->
           <view
             wx:if="{{item.isAd && !item.hidden && showGridAds && nativeAdUnitId}}"
             class="lib-src__cell lib-src__cell--ad"
           >
-            <view class="lib-src__thumb-wrap lib-src__ad-wrap">
+            <view class="lib-src__ad-wrap">
               <ad-custom
                 unit-id="{{nativeAdUnitId}}"
                 data-key="{{item._id}}"
                 binderror="onGridAdError"
               />
             </view>
-            <text class="lib-src__name lib-src__name--ad">广告</text>
           </view>
 
           <view
