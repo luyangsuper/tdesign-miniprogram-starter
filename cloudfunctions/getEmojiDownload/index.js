@@ -162,12 +162,15 @@ exports.main = async (event) => {
     const { ref, data: user } = await ensureUser(OPENID);
     const synced = await syncVipMonthQuota(ref, user, db.serverDate(), db);
     const entitlement = buildEntitlement(synced);
+    const realAdmin = getAdminList().includes(OPENID);
+    // 管理员「预览普通用户」时按非管理员计价，便于自测翻倍价；非管理员带此标记无效
+    const previewAsUser = realAdmin && !!event.previewAsUser;
     const priced = resolvePackDownloadCost({
       baseCost,
       pack,
       settings: pointsSettings,
       isVip: !!entitlement.isVip,
-      isAdmin: getAdminList().includes(OPENID),
+      isAdmin: realAdmin && !previewAsUser,
     });
     if (!canAfford(synced, priced.cost)) {
       return denyGrant(synced, priced.cost, kindLabel);

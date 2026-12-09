@@ -7,7 +7,7 @@ import { applyImageToolCostsFromSettings } from '~/utils/imageToolCosts';
 
 const OPENID_KEY = 'openid';
 const USER_KEY = 'user_profile';
-/** 本地预览：true 时客户端按普通用户展示（不影响云函数真实鉴权） */
+/** 本地预览：true 时客户端按普通用户展示；合集扣费会带 previewAsUser 给云端按非管理员计价 */
 const PREVIEW_AS_USER_KEY = 'preview_as_user';
 
 export function getOpenId() {

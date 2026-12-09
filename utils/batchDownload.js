@@ -7,6 +7,7 @@ import {
 } from '~/utils/entitlement';
 import { resolveDownloadCostKey } from '~/utils/pricing';
 import { isEmojiType, normalizeContentType } from '~/utils/contentType';
+import { canBeAdmin, isPreviewAsUser } from '~/utils/auth';
 
 async function refundDownloadCharge(fromVip, fromPoints, onEntitlement) {
   if (!fromVip && !fromPoints) return;
@@ -59,6 +60,8 @@ export async function downloadOne(opts = {}) {
     packId,
     index,
     variant,
+    // 仅管理员预览普通用户时带上，云端才会按非管理员翻倍计价
+    previewAsUser: !!(canBeAdmin() && isPreviewAsUser()),
   });
 
   const url = res.data && res.data.url;
