@@ -373,6 +373,41 @@
     line-height: 1.5;
   }
 
+  &__deal-badge {
+    display: inline-block;
+    margin-right: 8rpx;
+    margin-bottom: 6rpx;
+    padding: 2rpx 10rpx;
+    border-radius: 8rpx;
+    font-weight: 600;
+    color: #fff;
+    background: #ed7b2f;
+  }
+
+  &__deal-remain {
+    margin-right: 8rpx;
+    color: #ed7b2f;
+    font-weight: 600;
+  }
+
+  &__variant-compare {
+    flex-shrink: 0;
+    .ui-caption();
+    line-height: 1.25;
+
+    &--later,
+    &--guest {
+      color: var(--td-text-color-placeholder);
+      text-decoration: line-through;
+    }
+
+    &--member {
+      color: #07c160;
+      font-weight: 600;
+      text-decoration: none;
+    }
+  }
+
   &__variant {
     display: flex;
     gap: 12rpx;
@@ -418,19 +453,32 @@
   &__variant-text {
     flex: 1;
     min-width: 0;
+    /* 勿拉高到与图标同高，否则标题/说明会被上下撑开 */
+    align-self: center;
     display: flex;
     flex-direction: column;
-    gap: 4rpx;
+    justify-content: center;
+    gap: 2rpx;
+  }
+
+  &__variant-title-row {
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 8rpx;
+    min-width: 0;
   }
 
   &__variant-title {
     .ui-body();
     font-weight: 700;
-    line-height: 1.2;
+    line-height: 1.25;
   }
 
   &__variant-desc {
     .ui-caption();
+    display: block;
+    line-height: 1.3;
     color: var(--td-text-color-secondary);
   }
 

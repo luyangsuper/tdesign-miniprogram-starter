@@ -213,6 +213,7 @@ exports.main = async (event = {}) => {
     let costBeadExport = null;
     let costBeadAdvanced = null;
     let costImageExport = null;
+    let packIntroDeal = null;
     try {
       const settings = await getPointsSettings(db);
       downloadCosts = {
@@ -227,6 +228,11 @@ exports.main = async (event = {}) => {
       costBeadExport = settings.costBeadExport;
       costBeadAdvanced = settings.costBeadAdvanced;
       costImageExport = settings.costImageExport;
+      packIntroDeal = {
+        enabled: settings.packIntroDealEnabled !== false,
+        days: settings.packIntroDealDays,
+        mul: settings.packPostIntroCostMul,
+      };
     } catch (e) {
       /* ignore */
     }
@@ -243,6 +249,7 @@ exports.main = async (event = {}) => {
       costBeadExport,
       costBeadAdvanced,
       costImageExport,
+      packIntroDeal,
     };
   }
 
@@ -292,6 +299,7 @@ exports.main = async (event = {}) => {
   let costBeadExport = null;
   let costBeadAdvanced = null;
   let costImageExport = null;
+  let packIntroDeal = null;
   try {
     const settings = await getPointsSettings(db);
     downloadCosts = {
@@ -306,6 +314,11 @@ exports.main = async (event = {}) => {
     costBeadExport = settings.costBeadExport;
     costBeadAdvanced = settings.costBeadAdvanced;
     costImageExport = settings.costImageExport;
+    packIntroDeal = {
+      enabled: settings.packIntroDealEnabled !== false,
+      days: settings.packIntroDealDays,
+      mul: settings.packPostIntroCostMul,
+    };
   } catch (e) {
     /* ignore */
   }
@@ -354,6 +367,7 @@ exports.main = async (event = {}) => {
     costBeadExport,
     costBeadAdvanced,
     costImageExport,
+    packIntroDeal,
     // 开奖结果不在此返回：只走 userLottery.pending（校验已参与）
   };
 };

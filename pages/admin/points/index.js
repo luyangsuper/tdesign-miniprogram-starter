@@ -18,6 +18,7 @@ import {
   setLibraryAdSavePointsPerAd,
 } from '~/utils/libraryAdSave';
 import { applyDownloadCostsFromSettings, downloadCost } from '~/utils/pricing';
+import { applyPackIntroDealFromSettings } from '~/utils/packIntroPricing';
 import {
   applyBeadCostsFromSettings,
   BEAD_ADVANCED_COST,
@@ -92,6 +93,9 @@ Page({
     costBeadAdvanced: String(getBeadAdvancedCost()),
     costImageExport: String(getImageExportCost()),
     costAvatarCreate: '2',
+    packIntroDealEnabled: true,
+    packIntroDealDays: '3',
+    packPostIntroCostMul: '2',
     puzzleEnabled: true,
     puzzleDailyMax: String(DAILY_MAX_CLEARS),
     puzzleDailyBonus: String(DAILY_CLEAR_BONUS),
@@ -303,6 +307,13 @@ Page({
         costAvatarCreate: String(
           data.costAvatarCreate != null ? data.costAvatarCreate : 2,
         ),
+        packIntroDealEnabled: data.packIntroDealEnabled !== false,
+        packIntroDealDays: String(
+          data.packIntroDealDays != null ? data.packIntroDealDays : 3,
+        ),
+        packPostIntroCostMul: String(
+          data.packPostIntroCostMul != null ? data.packPostIntroCostMul : 2,
+        ),
         puzzleEnabled: puzzle.enabled !== false,
         puzzleDailyMax: String(
           puzzle.dailyMaxClears != null ? puzzle.dailyMaxClears : DAILY_MAX_CLEARS,
@@ -332,6 +343,7 @@ Page({
         campaigns: Array.isArray(data.campaigns) ? data.campaigns : [],
       });
       applyDownloadCostsFromSettings(data);
+      applyPackIntroDealFromSettings(data);
       applyLibraryAdSaveFromSettings(data);
       applyBeadCostsFromSettings(data);
       applyImageToolCostsFromSettings(data);
@@ -340,6 +352,24 @@ Page({
     } finally {
       this.setData({ loading: false });
     }
+  },
+
+  onPackIntroDealEnabledChange(e) {
+    this.setData({
+      packIntroDealEnabled: !!(e && e.detail && e.detail.value),
+    });
+  },
+
+  onPackIntroDealDaysChange(e) {
+    this.setData({
+      packIntroDealDays: String((e.detail && e.detail.value) || ''),
+    });
+  },
+
+  onPackPostIntroCostMulChange(e) {
+    this.setData({
+      packPostIntroCostMul: String((e.detail && e.detail.value) || ''),
+    });
   },
 
   onPuzzleEnabledChange(e) {
@@ -770,6 +800,8 @@ Page({
     const costBeadAdvanced = Number(this.data.costBeadAdvanced);
     const costImageExport = Number(this.data.costImageExport);
     const costAvatarCreate = Number(this.data.costAvatarCreate);
+    const packIntroDealDays = Number(this.data.packIntroDealDays);
+    const packPostIntroCostMul = Number(this.data.packPostIntroCostMul);
     const puzzleDailyMax = Number(this.data.puzzleDailyMax);
     const puzzleDailyBonus = Number(this.data.puzzleDailyBonus);
     const puzzleRankFirst = Number(this.data.puzzleRankFirst);
@@ -820,6 +852,12 @@ Page({
       !costOk(costBeadAdvanced) ||
       !costOk(costImageExport) ||
       !costOk(costAvatarCreate) ||
+      Number.isNaN(packIntroDealDays) ||
+      packIntroDealDays < 1 ||
+      packIntroDealDays > 30 ||
+      Number.isNaN(packPostIntroCostMul) ||
+      packPostIntroCostMul < 1 ||
+      packPostIntroCostMul > 10 ||
       Number.isNaN(puzzleDailyMax) ||
       puzzleDailyMax < 1 ||
       puzzleDailyMax > 30 ||
@@ -876,6 +914,9 @@ Page({
           costBeadAdvanced,
           costImageExport,
           costAvatarCreate,
+          packIntroDealEnabled: this.data.packIntroDealEnabled !== false,
+          packIntroDealDays,
+          packPostIntroCostMul,
         }),
         callFunction('puzzleGame', {
           action: 'adminSave',
@@ -904,6 +945,7 @@ Page({
         data.libraryAdSavePointsPerAd ?? libraryAdSavePointsPerAd,
       );
       applyDownloadCostsFromSettings(data);
+      applyPackIntroDealFromSettings(data);
       applyBeadCostsFromSettings(data);
       applyImageToolCostsFromSettings(data);
       this.setData({
@@ -937,6 +979,15 @@ Page({
         costBeadAdvanced: String(data.costBeadAdvanced ?? costBeadAdvanced),
         costImageExport: String(data.costImageExport ?? costImageExport),
         costAvatarCreate: String(data.costAvatarCreate ?? costAvatarCreate),
+        packIntroDealEnabled: data.packIntroDealEnabled !== false,
+        packIntroDealDays: String(
+          data.packIntroDealDays != null ? data.packIntroDealDays : packIntroDealDays,
+        ),
+        packPostIntroCostMul: String(
+          data.packPostIntroCostMul != null
+            ? data.packPostIntroCostMul
+            : packPostIntroCostMul,
+        ),
         puzzleEnabled: puzzle.enabled !== false,
         puzzleDailyMax: String(
           puzzle.dailyMaxClears != null ? puzzle.dailyMaxClears : puzzleDailyMax,

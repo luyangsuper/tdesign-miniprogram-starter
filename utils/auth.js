@@ -1,6 +1,7 @@
 import config from '~/config';
 import { setCachedEntitlement } from '~/utils/entitlement';
 import { applyDownloadCostsFromSettings } from '~/utils/pricing';
+import { applyPackIntroDealFromSettings } from '~/utils/packIntroPricing';
 import { applyBeadCostsFromSettings } from '~/utils/beadCosts';
 import { applyImageToolCostsFromSettings } from '~/utils/imageToolCosts';
 
@@ -125,6 +126,7 @@ export function applyLoginResult(res = {}) {
     setCachedEntitlement(res.entitlement);
   }
   applyDownloadCostsFromSettings(res || {});
+  applyPackIntroDealFromSettings(res.packIntroDeal || res || {});
   applyBeadCostsFromSettings(res || {});
   applyImageToolCostsFromSettings(res || {});
   return profile;

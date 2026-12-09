@@ -15,6 +15,10 @@ const DEFAULTS = {
   costWallpaper: 4,
   costAvatar: 4,
   costVideo: 8,
+  /** 合集限时价：上架 N 天内非会员原价，过后 *mul；会员/管理员始终原价；素材库不走此规则 */
+  packIntroDealEnabled: true,
+  packIntroDealDays: 3,
+  packPostIntroCostMul: 2,
   costBeadExport: 4,
   costBeadAdvanced: 1,
 };
@@ -46,6 +50,18 @@ function clampLibraryGridAdEvery(n, fallback) {
   return Math.max(4, Math.min(40, Math.floor(v)));
 }
 
+function clampPackIntroDealDays(n, fallback) {
+  const v = Number(n);
+  if (Number.isNaN(v)) return fallback;
+  return Math.max(1, Math.min(30, Math.floor(v)));
+}
+
+function clampPackPostIntroCostMul(n, fallback) {
+  const v = Number(n);
+  if (Number.isNaN(v)) return fallback;
+  return Math.max(1, Math.min(10, Math.floor(v)));
+}
+
 function clampDownloadCost(n, fallback) {
   const v = Number(n);
   if (Number.isNaN(v)) return fallback;
@@ -74,6 +90,15 @@ function normalizeSettings(raw = {}) {
     costWallpaper: clampDownloadCost(raw.costWallpaper, DEFAULTS.costWallpaper),
     costAvatar: clampDownloadCost(raw.costAvatar, DEFAULTS.costAvatar),
     costVideo: clampDownloadCost(raw.costVideo, DEFAULTS.costVideo),
+    packIntroDealEnabled: raw.packIntroDealEnabled !== false,
+    packIntroDealDays: clampPackIntroDealDays(
+      raw.packIntroDealDays,
+      DEFAULTS.packIntroDealDays,
+    ),
+    packPostIntroCostMul: clampPackPostIntroCostMul(
+      raw.packPostIntroCostMul,
+      DEFAULTS.packPostIntroCostMul,
+    ),
     costBeadExport: clampDownloadCost(raw.costBeadExport, DEFAULTS.costBeadExport),
     costBeadAdvanced: clampDownloadCost(
       raw.costBeadAdvanced,

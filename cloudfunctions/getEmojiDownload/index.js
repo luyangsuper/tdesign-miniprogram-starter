@@ -16,11 +16,23 @@ const {
   costKindLabel,
 } = require('./contentType');
 const { ensureStaticEmojiGifUrl } = require('./ensureGifDownload');
+const { getPointsSettings } = require('./pointsSettings');
+const { resolvePackDownloadCost } = require('./packIntroPricing');
 
 cloud.init({ env: cloud.DYNAMIC_CURRENT_ENV });
 
 const db = cloud.database();
 const _ = db.command;
+
+const FALLBACK_ADMINS = ['oOtg0xqcOEHgBAL7u3M7g9S8ln2c'];
+
+function getAdminList() {
+  const fromEnv = process.env.ADMIN_OPENIDS || '';
+  if (fromEnv.trim()) {
+    return fromEnv.split(',').map((s) => s.trim()).filter(Boolean);
+  }
+  return FALLBACK_ADMINS;
+}
 
 /**
  * 下发一张/一段原文件临时链接。
@@ -44,8 +56,8 @@ async function ensureUser(openid) {
   }
 }
 
-function denyGrant(user, costKey, kindLabel, costMap) {
-  const cost = downloadCost(costKey, costMap);
+function denyGrant(user, cost, kindLabel) {
+  const need = Math.max(1, Math.floor(Number(cost) || 1));
   const vipMonthQuota = Math.max(0, Number(user.vipMonthQuota) || 0);
   const points = Math.max(0, Number(user.points) || 0);
   const kind = kindLabel || '原图';
@@ -54,17 +66,17 @@ function denyGrant(user, costKey, kindLabel, costMap) {
     code: 'NO_GRANT',
     message:
       vipMonthQuota + points > 0
-        ? `积分不足：${kind}需 ${cost} 积分，本月额度 ${vipMonthQuota}、积分 ${points}`
+        ? `积分不足：${kind}需 ${need} 积分，本月额度 ${vipMonthQuota}、积分 ${points}`
         : '暂无法下载，请兑换包月会员或积分',
     entitlement: buildEntitlement(user),
   };
 }
 
-function canAfford(user, costKey, costMap) {
-  const cost = downloadCost(costKey, costMap);
+function canAfford(user, cost) {
+  const need = Math.max(1, Math.floor(Number(cost) || 1));
   const vipMonthQuota = Math.max(0, Number(user.vipMonthQuota) || 0);
   const points = Math.max(0, Number(user.points) || 0);
-  return vipMonthQuota + points >= cost;
+  return vipMonthQuota + points >= need;
 }
 
 async function handleRefund(openid, event) {
@@ -144,11 +156,21 @@ exports.main = async (event) => {
     const costKey = resolveCostKey(contentType, variant);
     const kindLabel = costKindLabel(contentType, variant);
     const costMap = await resolveDownloadCosts(db);
+    const pointsSettings = await getPointsSettings(db);
+    const baseCost = downloadCost(costKey, costMap);
 
     const { ref, data: user } = await ensureUser(OPENID);
     const synced = await syncVipMonthQuota(ref, user, db.serverDate(), db);
-    if (!canAfford(synced, costKey, costMap)) {
-      return denyGrant(synced, costKey, kindLabel, costMap);
+    const entitlement = buildEntitlement(synced);
+    const priced = resolvePackDownloadCost({
+      baseCost,
+      pack,
+      settings: pointsSettings,
+      isVip: !!entitlement.isVip,
+      isAdmin: getAdminList().includes(OPENID),
+    });
+    if (!canAfford(synced, priced.cost)) {
+      return denyGrant(synced, priced.cost, kindLabel);
     }
 
     const emojiFileIDs = pack.emojiFileIDs || [];
@@ -195,6 +217,7 @@ exports.main = async (event) => {
       db.serverDate(),
       kindLabel,
       costMap,
+      priced.cost,
     );
     if (!auth.ok) {
       return auth;
@@ -221,6 +244,10 @@ exports.main = async (event) => {
           variant: emojiOnly ? variant : contentType,
           contentType,
           costKey,
+          baseCost: priced.baseCost,
+          cost: priced.cost,
+          doubled: !!priced.doubled,
+          inIntro: !!priced.inIntro,
           fromVip,
           fromPoints,
           convertedToGif,

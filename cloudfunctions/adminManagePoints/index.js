@@ -204,6 +204,9 @@ exports.main = async (event = {}) => {
           costAvatarCreate: event.costAvatarCreate,
           costLibraryAnim: event.costLibraryAnim,
           costLibraryStatic: event.costLibraryStatic,
+          packIntroDealEnabled: event.packIntroDealEnabled,
+          packIntroDealDays: event.packIntroDealDays,
+          packPostIntroCostMul: event.packPostIntroCostMul,
         },
         { openid: OPENID },
       );

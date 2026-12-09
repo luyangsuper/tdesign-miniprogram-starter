@@ -303,6 +303,59 @@
       </view>
     </view>
 
+    <view class="admin-points__section">合集限时价（仅 packs）</view>
+    <view class="admin-points__tip admin-points__tip--inline">
+      上架后 N 天内：非会员按上方原价保存；窗口结束后非会员 × 倍数。会员/管理员始终原价。详情页展示「限时五折 / xx小时后」与会员对比价。素材库不走此规则。时间按 publishedAt（无则 createdAt）绝对毫秒。
+    </view>
+    <view class="admin-points__card">
+      <view class="admin-points__row">
+        <view class="admin-points__meta">
+          <view class="admin-points__label">开启限时价</view>
+          <view class="admin-points__hint">关闭则全体始终原价</view>
+        </view>
+        <t-switch
+          value="{{packIntroDealEnabled}}"
+          bind:change="onPackIntroDealEnabledChange"
+        />
+      </view>
+    </view>
+    <view class="admin-points__card">
+      <view class="admin-points__row">
+        <view class="admin-points__meta">
+          <view class="admin-points__label">限时天数</view>
+          <view class="admin-points__hint">1～30 · 默认 3</view>
+        </view>
+        <t-input
+          class="admin-points__field admin-points__field--num"
+          type="number"
+          borderless
+          align="right"
+          suffix="天"
+          value="{{packIntroDealDays}}"
+          disabled="{{!packIntroDealEnabled}}"
+          bind:change="onPackIntroDealDaysChange"
+        />
+      </view>
+    </view>
+    <view class="admin-points__card">
+      <view class="admin-points__row">
+        <view class="admin-points__meta">
+          <view class="admin-points__label">过期倍数</view>
+          <view class="admin-points__hint">非会员 · 1～10 · 默认 2</view>
+        </view>
+        <t-input
+          class="admin-points__field admin-points__field--num"
+          type="number"
+          borderless
+          align="right"
+          suffix="倍"
+          value="{{packPostIntroCostMul}}"
+          disabled="{{!packIntroDealEnabled}}"
+          bind:change="onPackPostIntroCostMulChange"
+        />
+      </view>
+    </view>
+
     <view class="admin-points__section">素材库默认单价</view>
     <view class="admin-points__section-desc">
       未单独配置的素材库走这里；单源可在下方改成免费或自定义。静图默认 2 / 动图默认 4。

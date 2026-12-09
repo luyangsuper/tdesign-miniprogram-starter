@@ -143,8 +143,20 @@ async function syncVipMonthQuota(ref, user, serverDate, db) {
  * @param {string} [kindLabel] 文案：静态/动态/壁纸/…
  * @param {object} [costMap] 云端单价表
  */
-async function consumeDownload(ref, user, costKey, command, serverDate, kindLabel, costMap) {
-  const cost = downloadCost(costKey, costMap);
+async function consumeDownload(
+  ref,
+  user,
+  costKey,
+  command,
+  serverDate,
+  kindLabel,
+  costMap,
+  costOverride,
+) {
+  const cost =
+    costOverride != null && Number.isFinite(Number(costOverride))
+      ? Math.max(1, Math.floor(Number(costOverride)))
+      : downloadCost(costKey, costMap);
   let vipMonthQuota = Math.max(0, Number(user.vipMonthQuota) || 0);
   let points = Math.max(0, Number(user.points) || 0);
 

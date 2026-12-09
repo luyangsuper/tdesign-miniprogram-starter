@@ -318,9 +318,12 @@ async function mapPacksWithCovers(packs, { forceRefresh = false, viralMin = 0, p
       Array.isArray(p.emojiAnimFileIDs) &&
       p.emojiAnimFileIDs.some((id) => String(id || '').trim());
     const createdAt = Number(p.createdAt) || 0;
+    const publishedAt = Number(p.publishedAt) || createdAt || 0;
     const now = Date.now();
     const NEW_MS = 3 * DAY_MS;
-    const isNew = createdAt > 0 && now - createdAt < NEW_MS;
+    const isNew =
+      (publishedAt > 0 && now - publishedAt < NEW_MS) ||
+      (createdAt > 0 && now - createdAt < NEW_MS);
     const downloadCount = Math.max(0, Number(p.downloadCount) || 0);
     const viewCount = Math.max(0, Number(p.viewCount) || 0);
     const lastDownloadAt = Number(p.lastDownloadAt) || 0;
@@ -351,6 +354,7 @@ async function mapPacksWithCovers(packs, { forceRefresh = false, viralMin = 0, p
       categoryName: String(p.categoryName || '').trim(),
       hasAnim: !!hasAnim,
       createdAt,
+      publishedAt,
       lastDownloadAt,
       revivedAt,
       isNew: !!isNew,

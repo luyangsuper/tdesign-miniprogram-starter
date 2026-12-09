@@ -2,30 +2,34 @@ const DEFAULTS = {
   welcomeGiftPoints: 18,
   checkinPoints: 1,
   oaBonusPoints: 1,
-  /** 主动看广告（�?30s）奖励；0 关闭 */
+  /** 主动看广告（�?30s）奖励；0 关闭 */
   adRewardPoints: 1,
   /** 主动看广告每日上限；0 关闭 */
   adRewardDailyMax: 5,
-  /** 救�?签到再领奖励（广告约 30s，与主动领同单元）；0 关闭 */
+  /** 救�?签到再领奖励（广告约 30s，与主动领同单元）；0 关闭 */
   saveAdRewardPoints: 1,
-  /** 救急广告每日上限；0 关闭（签到再领另计每�?1 次） */
+  /** 救急广告每日上限；0 关闭（签到再领另计每�?1 次） */
   saveAdRewardDailyMax: 8,
-  /** 首页信息流每隔多少个合集插一条原生广告；0=关闭；建�?6�? */
+  /** 首页信息流每隔多少个合集插一条原生广告；0=关闭；建�?6�? */
   homeFeedAdEvery: 6,
-  /** 素材库网格每隔多少个表情插一条广告；0=关闭；建�?8�?6 */
+  /** 素材库网格每隔多少个表情插一条广告；0=关闭；建�?8�?6 */
   libraryGridAdEvery: 12,
-  /** 保存单价（与客户�?config.downloadCosts 默认对齐�?*/
+  /** 保存单价（与客户�?config.downloadCosts 默认对齐�?*/
   costStatic: 1,
   costAnim: 2,
   costWallpaper: 4,
   costAvatar: 4,
   costVideo: 8,
-  /** 趣味工坊 · 拼豆：导出解�?/ 高级功能积分消�?*/
+  /** 合集限时价：上架 N 天内非会员原价，过后 *mul；会员/管理员始终原价；素材库不走此规则 */
+  packIntroDealEnabled: true,
+  packIntroDealDays: 3,
+  packPostIntroCostMul: 2,
+  /** 趣味工坊 · 拼豆：导出解�?/ 高级功能积分消�?*/
   costBeadExport: 4,
   costBeadAdvanced: 1,
-  /** 趣味工坊 · 图片工具箱：导出解锁积分消�?*/
+  /** 趣味工坊 · 图片工具箱：导出解锁积分消�?*/
   costImageExport: 2,
-  /** 「我的」像素头像创作：导出并设为头�?*/
+  /** 「我的」像素头像创作：导出并设为头�?*/
   costAvatarCreate: 2,
 };
 
@@ -54,7 +58,19 @@ function clampLibraryGridAdEvery(n, fallback) {
   return Math.max(4, Math.min(40, Math.floor(v)));
 }
 
-/** 保存单价：至�?1，避免误设成免费 */
+/** 保存单价：至�?1，避免误设成免费 */
+function clampPackIntroDealDays(n, fallback) {
+  const v = Number(n);
+  if (Number.isNaN(v)) return fallback;
+  return Math.max(1, Math.min(30, Math.floor(v)));
+}
+
+function clampPackPostIntroCostMul(n, fallback) {
+  const v = Number(n);
+  if (Number.isNaN(v)) return fallback;
+  return Math.max(1, Math.min(10, Math.floor(v)));
+}
+
 function clampDownloadCost(n, fallback) {
   const v = Number(n);
   if (Number.isNaN(v)) return fallback;
@@ -92,6 +108,15 @@ function normalizeSettings(raw = {}) {
     costWallpaper: clampDownloadCost(raw.costWallpaper, DEFAULTS.costWallpaper),
     costAvatar: clampDownloadCost(raw.costAvatar, DEFAULTS.costAvatar),
     costVideo: clampDownloadCost(raw.costVideo, DEFAULTS.costVideo),
+    packIntroDealEnabled: raw.packIntroDealEnabled !== false,
+    packIntroDealDays: clampPackIntroDealDays(
+      raw.packIntroDealDays,
+      DEFAULTS.packIntroDealDays,
+    ),
+    packPostIntroCostMul: clampPackPostIntroCostMul(
+      raw.packPostIntroCostMul,
+      DEFAULTS.packPostIntroCostMul,
+    ),
     costBeadExport: clampDownloadCost(
       raw.costBeadExport,
       DEFAULTS.costBeadExport,
@@ -215,6 +240,18 @@ async function savePointsSettings(db, patch, meta = {}) {
       patch.costAvatarCreate !== undefined && patch.costAvatarCreate !== null
         ? patch.costAvatarCreate
         : prev.costAvatarCreate,
+    packIntroDealEnabled:
+      patch.packIntroDealEnabled !== undefined && patch.packIntroDealEnabled !== null
+        ? patch.packIntroDealEnabled
+        : prev.packIntroDealEnabled,
+    packIntroDealDays:
+      patch.packIntroDealDays !== undefined && patch.packIntroDealDays !== null
+        ? patch.packIntroDealDays
+        : prev.packIntroDealDays,
+    packPostIntroCostMul:
+      patch.packPostIntroCostMul !== undefined && patch.packPostIntroCostMul !== null
+        ? patch.packPostIntroCostMul
+        : prev.packPostIntroCostMul,
   });
   await ensureAppConfigCollection(db);
   try {

@@ -186,9 +186,13 @@
         <text>{{canSaveStatic ? saveSectionTitle : '预览'}}</text>
       </view>
       <view class="detail__hint">
+        <block wx:if="{{dealBadge}}">
+          <text class="detail__deal-badge">{{dealBadge}}</text>
+          <text wx:if="{{dealRemainText}}" class="detail__deal-remain">{{dealRemainText}}</text>
+        </block>
         <block wx:if="{{downloadReady}}">
           {{entitlementHint}} · {{costHint}}
-          点封面勾选后保存，也可点单张保存；请对照序号，避免下错。
+          点封面勾选后保存，也可点单张保存；请对照序号，避免下错。预览免费。
         </block>
         <block wx:elif="{{canSaveStatic && showVariantToggle}}">
           当前积分不够保存动态图。可切回静态图，或兑换更多积分。
@@ -211,8 +215,14 @@
         >
           <image class="detail__variant-art" src="/static/emoji/static.png" mode="aspectFit" />
           <view class="detail__variant-text">
-            <text class="detail__variant-title">静态图</text>
-            <text class="detail__variant-desc">静止原图 · {{costStatic}} 积分/张</text>
+            <view class="detail__variant-title-row">
+              <text class="detail__variant-title">静态图</text>
+              <text
+                wx:if="{{costCompareStatic}}"
+                class="detail__variant-compare detail__variant-compare--{{costCompareKindStatic}}"
+              >{{costCompareStatic}}</text>
+            </view>
+            <view class="detail__variant-desc">{{costLabelStatic}}</view>
           </view>
         </view>
         <view
@@ -222,8 +232,14 @@
         >
           <image class="detail__variant-art" src="/static/emoji/anim.png" mode="aspectFit" />
           <view class="detail__variant-text">
-            <text class="detail__variant-title">动态图</text>
-            <text class="detail__variant-desc">GIF 动图 · {{costAnim}} 积分/张</text>
+            <view class="detail__variant-title-row">
+              <text class="detail__variant-title">动态图</text>
+              <text
+                wx:if="{{costCompareAnim}}"
+                class="detail__variant-compare detail__variant-compare--{{costCompareKindAnim}}"
+              >{{costCompareAnim}}</text>
+            </view>
+            <view class="detail__variant-desc">{{costLabelAnim}}</view>
           </view>
         </view>
       </view>

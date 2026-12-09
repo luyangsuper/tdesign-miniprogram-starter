@@ -98,6 +98,34 @@ async function getDetail(packId, OPENID) {
   });
 
   const admin = isAdminOpenid(OPENID);
+  /** 绝对毫秒：兼容 Date / 时间戳 / 数字字符串，供限时价对齐 */
+  const toMs = (v) => {
+    if (v == null || v === '') return 0;
+    if (typeof v === 'number') return Number.isFinite(v) && v > 0 ? v : 0;
+    if (v instanceof Date) {
+      const t = v.getTime();
+      return Number.isFinite(t) && t > 0 ? t : 0;
+    }
+    if (typeof v === 'object') {
+      if (typeof v.toDate === 'function') {
+        try {
+          const t = v.toDate().getTime();
+          return Number.isFinite(t) && t > 0 ? t : 0;
+        } catch (e) {
+          /* ignore */
+        }
+      }
+      if (v.$date != null) {
+        const n = Number(v.$date);
+        return Number.isFinite(n) && n > 0 ? n : 0;
+      }
+    }
+    const n = Date.parse(String(v));
+    return Number.isFinite(n) && n > 0 ? n : 0;
+  };
+  const publishedAt = toMs(pack.publishedAt);
+  const createdAt = toMs(pack.createdAt);
+
   const data = {
     _id: pack._id,
     title: pack.title,
@@ -115,6 +143,9 @@ async function getDetail(packId, OPENID) {
     emojiCount,
     downloadCount: pack.downloadCount || 0,
     viewCount,
+    /** 限时价锚点：优先 publishedAt，否则 createdAt（绝对毫秒） */
+    publishedAt: publishedAt || createdAt || 0,
+    createdAt: createdAt || 0,
   };
 
   if (admin) {

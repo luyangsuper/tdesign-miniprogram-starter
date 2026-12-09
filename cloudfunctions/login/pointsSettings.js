@@ -20,6 +20,10 @@ const DEFAULTS = {
   costWallpaper: 4,
   costAvatar: 4,
   costVideo: 8,
+  /** 合集限时价：上架 N 天内非会员原价，过后 *mul；会员/管理员始终原价；素材库不走此规则 */
+  packIntroDealEnabled: true,
+  packIntroDealDays: 3,
+  packPostIntroCostMul: 2,
   /** 趣味工坊 · 拼豆：导出解锁 / 高级功能积分消耗 */
   costBeadExport: 4,
   costBeadAdvanced: 1,
@@ -56,6 +60,18 @@ function clampLibraryGridAdEvery(n, fallback) {
 }
 
 /** 保存单价：至少 1，避免误设成免费 */
+function clampPackIntroDealDays(n, fallback) {
+  const v = Number(n);
+  if (Number.isNaN(v)) return fallback;
+  return Math.max(1, Math.min(30, Math.floor(v)));
+}
+
+function clampPackPostIntroCostMul(n, fallback) {
+  const v = Number(n);
+  if (Number.isNaN(v)) return fallback;
+  return Math.max(1, Math.min(10, Math.floor(v)));
+}
+
 function clampDownloadCost(n, fallback) {
   const v = Number(n);
   if (Number.isNaN(v)) return fallback;
@@ -93,6 +109,15 @@ function normalizeSettings(raw = {}) {
     costWallpaper: clampDownloadCost(raw.costWallpaper, DEFAULTS.costWallpaper),
     costAvatar: clampDownloadCost(raw.costAvatar, DEFAULTS.costAvatar),
     costVideo: clampDownloadCost(raw.costVideo, DEFAULTS.costVideo),
+    packIntroDealEnabled: raw.packIntroDealEnabled !== false,
+    packIntroDealDays: clampPackIntroDealDays(
+      raw.packIntroDealDays,
+      DEFAULTS.packIntroDealDays,
+    ),
+    packPostIntroCostMul: clampPackPostIntroCostMul(
+      raw.packPostIntroCostMul,
+      DEFAULTS.packPostIntroCostMul,
+    ),
     costBeadExport: clampDownloadCost(
       raw.costBeadExport,
       DEFAULTS.costBeadExport,
@@ -226,6 +251,18 @@ async function savePointsSettings(db, patch, meta = {}) {
       patch.costLibraryStatic !== undefined && patch.costLibraryStatic !== null
         ? patch.costLibraryStatic
         : prev.costLibraryStatic,
+    packIntroDealEnabled:
+      patch.packIntroDealEnabled !== undefined && patch.packIntroDealEnabled !== null
+        ? patch.packIntroDealEnabled
+        : prev.packIntroDealEnabled,
+    packIntroDealDays:
+      patch.packIntroDealDays !== undefined && patch.packIntroDealDays !== null
+        ? patch.packIntroDealDays
+        : prev.packIntroDealDays,
+    packPostIntroCostMul:
+      patch.packPostIntroCostMul !== undefined && patch.packPostIntroCostMul !== null
+        ? patch.packPostIntroCostMul
+        : prev.packPostIntroCostMul,
   });
   await ensureAppConfigCollection(db);
   try {

@@ -15,8 +15,6 @@ import {
   reuseTempUrl,
 } from '~/utils/tempUrlCache';
 import {
-  canAttemptDownload,
-  estimateBatchAffordable,
   formatEntitlementHint,
   getCachedEntitlement,
   setCachedEntitlement,
@@ -27,6 +25,7 @@ import {
   downloadCost,
   resolveDownloadCostKey,
 } from '~/utils/pricing';
+import { resolvePackSaveCost } from '~/utils/packIntroPricing';
 import { applyBeadCostsFromSettings } from '~/utils/beadCosts';
 import { applyImageToolCostsFromSettings } from '~/utils/imageToolCosts';
 import {
@@ -156,13 +155,18 @@ function buildSaveLabel(
   canSaveStatic,
   adRewardReady,
   contentType = 'emoji',
+  unitCost,
 ) {
   if (!canSaveStatic) return adRewardReady ? '看广告' : '去兑换';
   if (isEmojiType(contentType) && hasAnimAny && variant === 'anim' && !slot.hasAnim) {
     return '无动态';
   }
   if (!downloadReady) return '积分不足';
-  const costTip = `${downloadCost(resolveDownloadCostKey(contentType, variant))}积分`;
+  const n =
+    unitCost != null
+      ? Math.max(1, Math.floor(Number(unitCost) || 1))
+      : downloadCost(resolveDownloadCostKey(contentType, variant));
+  const costTip = `${n}积分`;
   if (!isEmojiType(contentType) || !hasAnimAny) return `保存 ·${costTip}`;
   if (variant === 'anim') return `动态 ·${costTip}`;
   return `静态 ·${costTip}`;
@@ -215,6 +219,7 @@ function decorateSlots(
   canSaveStatic,
   adRewardReady,
   contentType = 'emoji',
+  unitCost,
 ) {
   return (slots || []).map((s) => {
     const selectable = isSlotSelectable(s, downloadReady, variant);
@@ -246,16 +251,20 @@ function decorateSlots(
         canSaveStatic,
         adRewardReady,
         contentType,
+        unitCost,
       ),
     };
   });
 }
 
-function summarizeSelection(slots, variant, contentType = 'emoji') {
+function summarizeSelection(slots, variant, contentType = 'emoji', unitCost) {
   const list = slots || [];
   const selected = list.filter((s) => s.selected);
   const selectable = list.filter((s) => s.selectable);
-  const cost = downloadCost(resolveDownloadCostKey(contentType, variant));
+  const cost =
+    unitCost != null
+      ? Math.max(1, Math.floor(Number(unitCost) || 1))
+      : downloadCost(resolveDownloadCostKey(contentType, variant));
   return {
     selectedCount: selected.length,
     selectedCost: selected.length * cost,
@@ -305,6 +314,14 @@ Page({
     saveSectionTitle: '保存原图',
     costStatic: downloadCost('static'),
     costAnim: downloadCost('anim'),
+    costLabelStatic: `静止原图 · ${downloadCost('static')} 积分/张`,
+    costLabelAnim: `GIF 动图 · ${downloadCost('anim')} 积分/张`,
+    costCompareStatic: '',
+    costCompareAnim: '',
+    costCompareKindStatic: '',
+    costCompareKindAnim: '',
+    dealBadge: '',
+    dealRemainText: '',
     downloadVariant: 'static',
     selectedCount: 0,
     selectedCost: 0,
@@ -523,7 +540,13 @@ Page({
     this._allEmojiSlots = list;
     const { downloadVariant, contentType } = this.data;
     const visible = slotsVisibleForVariant(list, downloadVariant);
-    const summary = summarizeSelection(visible, downloadVariant, contentType);
+    const unitCost = this.packUnitCost(downloadVariant);
+    const summary = summarizeSelection(
+      visible,
+      downloadVariant,
+      contentType,
+      unitCost,
+    );
     this.setData({
       emojiSlots: visible,
       selectedCount: summary.selectedCount,
@@ -535,11 +558,25 @@ Page({
   refreshEntitlementUi() {
     const entitlement = getCachedEntitlement();
     const { downloadVariant, hasAnimAny, adRewardReady, contentType } = this.data;
-    const baseKey = resolveDownloadCostKey(contentType, 'static');
-    const costKey = resolveDownloadCostKey(contentType, downloadVariant);
-    const canSaveStatic = canAttemptDownload(entitlement, baseKey);
-    const downloadReady = canAttemptDownload(entitlement, costKey);
     const isVip = !!entitlement.isVip;
+    const isAdmin = !!this.data.isAdmin;
+    const bal = spendablePoints(entitlement);
+    const staticPrice = resolvePackSaveCost({
+      pack: this.data.pack || {},
+      contentType,
+      variant: 'static',
+      isVip,
+      isAdmin,
+    });
+    const variantPrice = resolvePackSaveCost({
+      pack: this.data.pack || {},
+      contentType,
+      variant: downloadVariant,
+      isVip,
+      isAdmin,
+    });
+    const canSaveStatic = bal >= staticPrice.cost;
+    const downloadReady = bal >= variantPrice.cost;
     const unitId = getNativePackDetailAdUnitId();
     const recommendAdUnitId = getNativePackRecommendAdUnitId();
     const showAds = shouldShowNativeAds();
@@ -553,15 +590,38 @@ Page({
       canSaveStatic,
       adRewardReady,
       contentType,
+      variantPrice.cost,
     );
     this._allEmojiSlots = nextSlots;
     const visible = slotsVisibleForVariant(nextSlots, downloadVariant);
-    const summary = summarizeSelection(visible, downloadVariant, contentType);
+    const summary = summarizeSelection(
+      visible,
+      downloadVariant,
+      contentType,
+      variantPrice.cost,
+    );
+    const animPrice = resolvePackSaveCost({
+      pack: this.data.pack || {},
+      contentType,
+      variant: 'anim',
+      isVip,
+      isAdmin,
+    });
     const patch = {
       downloadReady,
       canSaveStatic,
       isVip,
-      costHint: '先扣本月额度，再扣积分',
+      costStatic: staticPrice.cost,
+      costAnim: animPrice.cost,
+      costLabelStatic: `静止原图 · ${staticPrice.priceLabel}`,
+      costLabelAnim: `GIF 动图 · ${animPrice.priceLabel}`,
+      costCompareStatic: staticPrice.compareText,
+      costCompareAnim: animPrice.compareText,
+      costCompareKindStatic: staticPrice.compareKind,
+      costCompareKindAnim: animPrice.compareKind,
+      dealBadge: variantPrice.badgeText,
+      dealRemainText: variantPrice.remainText,
+      costHint: variantPrice.hintText,
       entitlementHint: formatEntitlementHint(entitlement),
       emojiSlots: visible,
       selectedCount: summary.selectedCount,
@@ -606,9 +666,7 @@ Page({
     const adRewardReady =
       enabled && leftToday > 0 && isSaveAdRewardEnabled();
     const bal = spendablePoints();
-    const unitCost = downloadCost(
-      resolveDownloadCostKey(this.data.contentType || 'emoji', 'static'),
-    );
+    const unitCost = this.packUnitCost('static');
     const shortfall = Math.max(0, unitCost - bal);
     const adRewardHint = !enabled || !isSaveAdRewardEnabled()
       ? ''
@@ -785,11 +843,25 @@ Page({
       const showVariantToggle = hasAnimAny;
       const downloadVariant = 'static';
       const entitlement = getCachedEntitlement();
-      const baseKey = resolveDownloadCostKey(contentType, 'static');
-      const costKey = resolveDownloadCostKey(contentType, downloadVariant);
-      const canSaveStatic = canAttemptDownload(entitlement, baseKey);
-      const downloadReady = canAttemptDownload(entitlement, costKey);
       const isVip = !!entitlement.isVip;
+      const isAdmin = !!resolveIsAdmin();
+      const bal = spendablePoints(entitlement);
+      const staticPrice = resolvePackSaveCost({
+        pack,
+        contentType,
+        variant: 'static',
+        isVip,
+        isAdmin,
+      });
+      const animPrice = resolvePackSaveCost({
+        pack,
+        contentType,
+        variant: 'anim',
+        isVip,
+        isAdmin,
+      });
+      const canSaveStatic = bal >= staticPrice.cost;
+      const downloadReady = bal >= staticPrice.cost;
       const defaultLabel =
         contentType === 'video' ? '视频' : contentType === 'avatar' ? '头像' : '原图';
       const rawSlots =
@@ -829,10 +901,16 @@ Page({
         canSaveStatic,
         this.data.adRewardReady,
         contentType,
+        staticPrice.cost,
       );
       this._allEmojiSlots = emojiSlotsAll;
       const emojiSlots = slotsVisibleForVariant(emojiSlotsAll, downloadVariant);
-      const summary = summarizeSelection(emojiSlots, downloadVariant, contentType);
+      const summary = summarizeSelection(
+        emojiSlots,
+        downloadVariant,
+        contentType,
+        staticPrice.cost,
+      );
       const heroSlides = this.buildHeroSlides(pack, emojiSlotsAll);
       const itemCountText = formatItemCount(pack.emojiCount, contentType);
       const saveSectionTitle =
@@ -863,11 +941,18 @@ Page({
         downloadReady,
         canSaveStatic,
         isVip,
-        costStatic: downloadCost(resolveDownloadCostKey(contentType, 'static')),
-        costAnim: downloadCost('anim'),
-        costHint: isEmojiType(contentType)
-          ? '先扣本月额度，再扣积分'
-          : `${contentTypeName} · ${downloadCost(resolveDownloadCostKey(contentType, 'static'))} 积分/项 · 先扣本月额度再扣积分`,
+        isAdmin,
+        costStatic: staticPrice.cost,
+        costAnim: animPrice.cost,
+        costLabelStatic: `静止原图 · ${staticPrice.priceLabel}`,
+        costLabelAnim: `GIF 动图 · ${animPrice.priceLabel}`,
+        costCompareStatic: staticPrice.compareText,
+        costCompareAnim: animPrice.compareText,
+        costCompareKindStatic: staticPrice.compareKind,
+        costCompareKindAnim: animPrice.compareKind,
+        dealBadge: staticPrice.badgeText,
+        dealRemainText: staticPrice.remainText,
+        costHint: staticPrice.hintText,
         entitlementHint: formatEntitlementHint(entitlement),
         selectedCount: summary.selectedCount,
         selectedCost: summary.selectedCost,
@@ -1008,6 +1093,7 @@ Page({
         };
       });
       // 必须走 decorateSlots：视频不能把 staticUrl(mp4) 写进 displayUrl，否则 t-image 裂图且无法播
+      const unitCost = this.packUnitCost(variant);
       const nextAll = decorateSlots(
         mergedList,
         downloadReady,
@@ -1016,10 +1102,11 @@ Page({
         canSaveStatic,
         this.data.adRewardReady,
         contentType,
+        unitCost,
       );
       this._allEmojiSlots = nextAll;
       const next = slotsVisibleForVariant(nextAll, variant);
-      const summary = summarizeSelection(next, variant, contentType);
+      const summary = summarizeSelection(next, variant, contentType, unitCost);
       const patch = {
         emojiSlots: next,
         selectedCount: summary.selectedCount,
@@ -1342,8 +1429,23 @@ Page({
     return resolveDownloadCostKey(this.data.contentType || 'emoji', variant);
   },
 
+  /** 当前合集实际扣费（含限时原价 / 过期翻倍） */
+  resolveSavePrice(variant = 'static') {
+    return resolvePackSaveCost({
+      pack: this.data.pack || {},
+      contentType: this.data.contentType || 'emoji',
+      variant,
+      isVip: !!this.data.isVip,
+      isAdmin: !!this.data.isAdmin,
+    });
+  },
+
+  packUnitCost(variant = 'static') {
+    return this.resolveSavePrice(variant).cost;
+  },
+
   async offerAdOrRedeem(variant = 'static', opts = {}) {
-    const unitCost = downloadCost(this.packCostKey(variant));
+    const unitCost = this.packUnitCost(variant);
     const count = Math.max(1, Number(opts.count) || 1);
     const need = Math.max(
       0,
@@ -1520,7 +1622,7 @@ Page({
     const variant = this.data.downloadVariant === 'anim' ? 'anim' : 'static';
     if (!this.data.canSaveStatic) {
       const ready = await this.offerAdOrRedeem('static', {
-        need: downloadCost(this.packCostKey('static')),
+        need: this.packUnitCost('static'),
         count: 1,
         actionLabel: '保存这张',
       });
@@ -1594,20 +1696,20 @@ Page({
     if (saving || Number.isNaN(index)) return;
 
     const variant = downloadVariant === 'anim' ? 'anim' : 'static';
-    const costKey = this.packCostKey(variant);
+    const unitCost = this.packUnitCost(variant);
     let entitlement = getCachedEntitlement();
-    if (!canAttemptDownload(entitlement, costKey)) {
+    if (spendablePoints(entitlement) < unitCost) {
       const ready = await this.offerAdOrRedeem(variant, {
-        need: downloadCost(costKey),
+        need: unitCost,
         count: 1,
         actionLabel: '保存这张',
       });
       if (!ready) return;
       entitlement = getCachedEntitlement();
-      if (!canAttemptDownload(entitlement, costKey)) {
+      if (spendablePoints(entitlement) < unitCost) {
         const shortfall = Math.max(
           0,
-          downloadCost(costKey) - spendablePoints(entitlement),
+          unitCost - spendablePoints(entitlement),
         );
         wx.showToast({
           title: `还差 ${shortfall} 积分，可再看广告或去兑换`,
@@ -1631,7 +1733,7 @@ Page({
       if (/不足|积分|额度|兑换|权益/i.test(msg)) {
         wx.showToast({ title: msg, icon: 'none' });
         this.offerAdOrRedeem(variant, {
-          need: downloadCost(this.packCostKey(variant)),
+          need: this.packUnitCost(variant),
           count: 1,
           actionLabel: '保存这张',
         });
@@ -1658,10 +1760,15 @@ Page({
     const variant =
       this.data.downloadVariant === 'anim' ? 'anim' : 'static';
     const contentType = this.data.contentType || 'emoji';
-    const costKey = this.packCostKey(variant);
+    const unitCost = this.packUnitCost(variant);
     const unit = contentType === 'video' ? '个' : '张';
 
-    const summary = summarizeSelection(this.data.emojiSlots, variant, contentType);
+    const summary = summarizeSelection(
+      this.data.emojiSlots,
+      variant,
+      contentType,
+      unitCost,
+    );
     let indexes = summary.selectedIndexes;
 
     if (!indexes.length) {
@@ -1669,11 +1776,22 @@ Page({
       return;
     }
 
-    let estimate = estimateBatchAffordable(
-      getCachedEntitlement(),
-      costKey,
-      indexes.length,
-    );
+    const makeEstimate = (ent, count) => {
+      const spendable = spendablePoints(ent);
+      const maxCount = unitCost > 0 ? Math.floor(spendable / unitCost) : 0;
+      const n = Math.max(0, Number(count) || 0);
+      return {
+        cost: unitCost,
+        spendable,
+        count: n,
+        totalCost: unitCost * n,
+        maxCount,
+        canAll: n > 0 && maxCount >= n,
+        canAny: maxCount > 0,
+      };
+    };
+
+    let estimate = makeEstimate(getCachedEntitlement(), indexes.length);
 
     if (!estimate.canAll) {
       const ready = await this.offerAdOrRedeem(variant, {
@@ -1683,11 +1801,7 @@ Page({
         maxRounds: 2,
       });
       if (!ready) return;
-      estimate = estimateBatchAffordable(
-        getCachedEntitlement(),
-        costKey,
-        indexes.length,
-      );
+      estimate = makeEstimate(getCachedEntitlement(), indexes.length);
       if (!estimate.canAll) {
         await this.confirmAsync(
           `当前 ${estimate.spendable} 积分，只够保存 ${estimate.maxCount} / ${indexes.length} ${unit}（每${unit} ${estimate.cost} 积分）。请减少勾选后再保存，或继续看广告补积分。`,
@@ -1764,7 +1878,7 @@ Page({
 
     if (result.stoppedByBalance && !result.okCount) {
       this.offerAdOrRedeem(variant, {
-        need: downloadCost(costKey),
+        need: this.packUnitCost(variant),
         count: 1,
         actionLabel: '继续保存',
       });
