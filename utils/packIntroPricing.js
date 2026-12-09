@@ -1,6 +1,6 @@
 /**
  * 合集限时价（与云端 getEmojiDownload/packIntroPricing 对齐）。
- * 上架 N 天内非会员原价，过后翻倍；会员/管理员始终原价。素材库不走此规则。
+ * 上架 N 天内全体按基础价（限时五折），过后恢复原价（×mul）；会员/管理员始终五折。素材库不走此规则。
  */
 
 import { downloadCost, resolveDownloadCostKey } from '~/utils/pricing';

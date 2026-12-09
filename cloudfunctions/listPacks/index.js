@@ -106,13 +106,46 @@ const PACK_FIELDS = {
   coverWidth: true,
   coverHeight: true,
   createdAt: true,
+  publishedAt: true,
   lastDownloadAt: true,
   revivedAt: true,
 };
 
 const DAY_MS = 24 * 60 * 60 * 1000;
+const DEFAULT_FRESH_DAYS = 3;
 /** 云函数实例内缓存 top5% 下载阈值，避免每页重复扫库 */
 let _viralThresholdCache = { at: 0, value: 0 };
+/** 「新发布」窗口天数，与积分设置 packIntroDealDays 同步 */
+let _freshDaysCache = { at: 0, days: DEFAULT_FRESH_DAYS };
+
+function clampFreshDays(n) {
+  const v = Math.floor(Number(n));
+  if (!Number.isFinite(v)) return DEFAULT_FRESH_DAYS;
+  return Math.max(1, Math.min(30, v));
+}
+
+/** 读 app_config/points.packIntroDealDays；失败回落 3，短缓存减少扫库 */
+async function resolveFreshDays() {
+  const now = Date.now();
+  if (_freshDaysCache.at > 0 && now - _freshDaysCache.at < 5 * 60 * 1000) {
+    return _freshDaysCache.days;
+  }
+  try {
+    const snap = await db.collection('app_config').doc('points').get();
+    const raw = snap && snap.data;
+    const data = Array.isArray(raw) ? raw[0] : raw;
+    const days = clampFreshDays(
+      data && data.packIntroDealDays != null
+        ? data.packIntroDealDays
+        : DEFAULT_FRESH_DAYS,
+    );
+    _freshDaysCache = { at: now, days };
+    return days;
+  } catch (e) {
+    console.warn('[listPacks] fresh days fallback', e.message || e);
+    return _freshDaysCache.days || DEFAULT_FRESH_DAYS;
+  }
+}
 
 async function resolveViralDownloadMin(where) {
   const now = Date.now();
@@ -150,13 +183,17 @@ async function resolveViralDownloadMin(where) {
 
 /**
  * 合集氛围状态（一张卡一个）：爆火 > 飙升 > 复活 > 新发布 > 人气 > 沉睡 > 冷门
+ * 「新发布」窗口 = packIntroDealDays（与限时原价天数同步），按 publishedAt→createdAt
  */
-function resolveMoodId(pack, { viralMin, popularMin, now }) {
+function resolveMoodId(pack, { viralMin, popularMin, now, freshDays = DEFAULT_FRESH_DAYS }) {
   const createdAt = Number(pack.createdAt) || 0;
+  const publishedAt = Number(pack.publishedAt) || createdAt || 0;
   const downloadCount = Math.max(0, Number(pack.downloadCount) || 0);
   const lastDownloadAt = Number(pack.lastDownloadAt) || 0;
   const revivedAt = Number(pack.revivedAt) || 0;
-  const age = createdAt > 0 ? now - createdAt : 0;
+  const freshMs = clampFreshDays(freshDays) * DAY_MS;
+  const ageBase = publishedAt > 0 ? publishedAt : createdAt;
+  const age = ageBase > 0 ? now - ageBase : 0;
   const vMin = Math.max(1, Number(viralMin) || 30);
   const pMin = Math.max(8, Number(popularMin) || 12);
 
@@ -165,7 +202,7 @@ function resolveMoodId(pack, { viralMin, popularMin, now }) {
     lastDownloadAt > 0 &&
     now - lastDownloadAt < DAY_MS &&
     downloadCount >= Math.max(5, Math.floor(pMin * 0.5)) &&
-    age > 3 * DAY_MS
+    age > freshMs
   ) {
     return 'rising';
   }
@@ -179,7 +216,7 @@ function resolveMoodId(pack, { viralMin, popularMin, now }) {
   ) {
     return 'revived';
   }
-  if (createdAt > 0 && age < 3 * DAY_MS) return 'fresh';
+  if (ageBase > 0 && age < freshMs) return 'fresh';
   if (downloadCount >= pMin) return 'popular';
 
   const idleMs = lastDownloadAt > 0 ? now - lastDownloadAt : age;
@@ -257,7 +294,10 @@ function pickGridFileIDs(pack, contentType) {
   return ids.slice(0, 6);
 }
 
-async function mapPacksWithCovers(packs, { forceRefresh = false, viralMin = 0, popularMin = 0 } = {}) {
+async function mapPacksWithCovers(
+  packs,
+  { forceRefresh = false, viralMin = 0, popularMin = 0, freshDays = DEFAULT_FRESH_DAYS } = {},
+) {
   const coverIds = packs.map((p) => resolveCoverFileID(p)).filter(Boolean);
   const previewIdSet = new Set(coverIds);
   packs.forEach((p) => {
@@ -320,7 +360,7 @@ async function mapPacksWithCovers(packs, { forceRefresh = false, viralMin = 0, p
     const createdAt = Number(p.createdAt) || 0;
     const publishedAt = Number(p.publishedAt) || createdAt || 0;
     const now = Date.now();
-    const NEW_MS = 3 * DAY_MS;
+    const NEW_MS = clampFreshDays(freshDays) * DAY_MS;
     const isNew =
       (publishedAt > 0 && now - publishedAt < NEW_MS) ||
       (createdAt > 0 && now - createdAt < NEW_MS);
@@ -330,7 +370,12 @@ async function mapPacksWithCovers(packs, { forceRefresh = false, viralMin = 0, p
     const revivedAt = Number(p.revivedAt) || 0;
     const vMin = Math.max(1, Number(viralMin) || 30);
     const pMin = Math.max(8, Number(popularMin) || Math.max(8, Math.floor(vMin * 0.25)));
-    const moodId = resolveMoodId(p, { viralMin: vMin, popularMin: pMin, now });
+    const moodId = resolveMoodId(p, {
+      viralMin: vMin,
+      popularMin: pMin,
+      now,
+      freshDays,
+    });
     const countUnit =
       contentType === 'avatar' || contentType === 'video' ? '个' : '张';
     const countText = gridTotal > 0 ? `${gridTotal} ${countUnit}` : '';
@@ -669,7 +714,10 @@ exports.main = async (event = {}) => {
       categoryIds: [],
       contentType: 'all',
     });
-    const viralMin = await resolveViralDownloadMin(moodWhere);
+    const [viralMin, freshDays] = await Promise.all([
+      resolveViralDownloadMin(moodWhere),
+      resolveFreshDays(),
+    ]);
     const popularMin = Math.max(8, Math.floor(viralMin * 0.25));
 
     if (mode === 'recommend') {
@@ -683,6 +731,7 @@ exports.main = async (event = {}) => {
         forceRefresh,
         viralMin,
         popularMin,
+        freshDays,
       });
       return {
         ok: true,
@@ -694,6 +743,7 @@ exports.main = async (event = {}) => {
           hasMore: false,
           mode,
           viralMin,
+          freshDays,
         },
       };
     }
@@ -727,6 +777,7 @@ exports.main = async (event = {}) => {
       forceRefresh,
       viralMin,
       popularMin,
+      freshDays,
     });
 
     return {
@@ -739,6 +790,7 @@ exports.main = async (event = {}) => {
         hasMore,
         mode,
         viralMin,
+        freshDays,
       },
     };
   } catch (e) {

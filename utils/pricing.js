@@ -165,16 +165,20 @@ function buildVipPerkCopy(monthlyQuota) {
       text: `每月 ${monthly} 积分，上海自然月重置；未用完不滚存。保存时先扣本月额度，再扣购买积分`,
     },
     {
+      title: '合集会员五折',
+      text: '合集保存原图始终按会员五折扣积分，有效期内一直生效',
+    },
+    {
       title: '应用内免广告',
       text: '信息流、详情页等原生广告免展示（不含启动封面广告）',
     },
     {
       title: '全节日氛围',
-      text: '解锁全部节日主题装饰；非会员仅春节 / 圣诞',
+      text: '解锁全部节日主题装饰',
     },
     {
       title: '动态头像',
-      text: '可将 GIF 设为动态头像（仍按规则扣积分）；静态头像人人可设',
+      text: '可将 GIF 设为动态头像（仍按规则扣积分）',
     },
     {
       title: '拼豆超清导出',
@@ -188,8 +192,8 @@ function buildVipPerkCopy(monthlyQuota) {
   return {
     vipPerkTitle: '会员权益',
     vipPerkItems: items,
-    vipPerkLine: `会员权益：每月 ${monthly} 积分额度 · 应用内免广告 · 全节日氛围 · 动态头像 · 拼豆超清导出 · 有效期内一直生效`,
-    ruleLine: `包月含每月 ${monthly} 积分额度、应用内免广告（信息流/详情等原生广告，不含启动封面）、全节日氛围（非会员仅春节/圣诞）、动态头像与拼豆超清导出；额度自然月重置、未用完不滚存；先扣本月额度，再扣购买积分。`,
+    vipPerkLine: `会员权益：每月 ${monthly} 积分额度 · 合集会员五折 · 应用内免广告 · 全节日氛围 · 动态头像 · 拼豆超清导出 · 有效期内一直生效`,
+    ruleLine: `包月含每月 ${monthly} 积分额度、合集会员五折、应用内免广告（信息流/详情等原生广告，不含启动封面）、全节日氛围、动态头像与拼豆超清导出；额度自然月重置、未用完不滚存；先扣本月额度，再扣购买积分。`,
   };
 }
 
@@ -263,13 +267,13 @@ export function buildPricingPlansFromProducts(products) {
       const yuan = fenToYuan(p.priceFen);
       const days = Math.max(1, Number(p.value) || 30);
       const periodLabel = `${days} 天`;
-      let desc = `每月 ${monthly} 积分 · 应用内免广告 · 全节日氛围`;
+      let desc = `每月 ${monthly} 积分 · 合集五折 · 免广告`;
       if (meta.key === 'month') {
-        desc = `每月 ${monthly} 积分 · 应用内免广告 · 全节日氛围`;
+        desc = `每月 ${monthly} 积分 · 合集五折 · 免广告 · 全节日`;
       } else if (meta.key === 'quarter') {
-        desc = `每月仍 ${monthly} 积分 · 应用内免广告 · 全节日 · 约合 ¥${formatYuan(yuan / 3)}/月`;
+        desc = `每月仍 ${monthly} 积分 · 合集五折 · 免广告 · 约合 ¥${formatYuan(yuan / 3)}/月`;
       } else {
-        desc = `每月仍 ${monthly} 积分 · 应用内免广告 · 全节日 · 约合 ¥${formatYuan(yuan / 12)}/月`;
+        desc = `每月仍 ${monthly} 积分 · 合集五折 · 免广告 · 约合 ¥${formatYuan(yuan / 12)}/月`;
       }
       return withDealFields(
         {
@@ -374,7 +378,7 @@ function getPricingPlansFromConfig() {
         title: '包月',
         priceFen: Math.round((pricing.monthYuan ?? 9) * 100),
         period: '30 天',
-        desc: `每月 ${monthly} 积分 · 应用内免广告 · 全节日氛围`,
+        desc: `每月 ${monthly} 积分 · 合集五折 · 免广告 · 全节日`,
         type: 'vip_days',
         value: 30,
         note: `包月¥${formatYuan(pricing.monthYuan ?? 9)}`,
@@ -392,7 +396,7 @@ function getPricingPlansFromConfig() {
         title: '季卡',
         priceFen: Math.round((pricing.quarterYuan ?? 24) * 100),
         period: '90 天',
-        desc: `每月仍 ${monthly} 积分 · 应用内免广告 · 全节日 · 约合 ¥${formatYuan((pricing.quarterYuan ?? 24) / 3)}/月`,
+        desc: `每月仍 ${monthly} 积分 · 合集五折 · 免广告 · 约合 ¥${formatYuan((pricing.quarterYuan ?? 24) / 3)}/月`,
         type: 'vip_days',
         value: 90,
         note: `季卡¥${formatYuan(pricing.quarterYuan ?? 24)}`,
@@ -410,7 +414,7 @@ function getPricingPlansFromConfig() {
         title: '年卡',
         priceFen: Math.round((pricing.yearYuan ?? 70) * 100),
         period: '365 天',
-        desc: `每月仍 ${monthly} 积分 · 应用内免广告 · 全节日 · 约合 ¥${formatYuan((pricing.yearYuan ?? 70) / 12)}/月`,
+        desc: `每月仍 ${monthly} 积分 · 合集五折 · 免广告 · 约合 ¥${formatYuan((pricing.yearYuan ?? 70) / 12)}/月`,
         type: 'vip_days',
         value: 365,
         note: `年卡¥${formatYuan(pricing.yearYuan ?? 70)}`,

@@ -305,7 +305,7 @@
 
     <view class="admin-points__section">合集限时价（仅 packs）</view>
     <view class="admin-points__tip admin-points__tip--inline">
-      上架后 N 天内：非会员按上方原价保存；窗口结束后非会员 × 倍数。会员/管理员始终原价。详情页展示「限时五折 / xx小时后」与会员对比价。素材库不走此规则。时间按 publishedAt（无则 createdAt）绝对毫秒。
+      上架后 N 天内：全体按上方价保存（限时五折）；窗口结束后恢复原价（非会员 × 倍数）。会员/管理员始终五折。详情页展示「限时五折 / xx小时后」与会员对比价。首页「新发布」角标也用同一天数。素材库不走此规则。时间按 publishedAt（无则 createdAt）绝对毫秒。
     </view>
     <view class="admin-points__card">
       <view class="admin-points__row">
