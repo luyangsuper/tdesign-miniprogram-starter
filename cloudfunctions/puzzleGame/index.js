@@ -664,15 +664,25 @@ async function resolveChampionStreak(dateKey, grid, mode, championOpenid) {
 /**
  * 结算某一日某一难度×玩法的前三 + 连冠奖励（幂等）。
  * 计时榜 / 挑战榜分开结算。
+ * 用 doc.create 原子占坑，避免定时器与 status/rankList 懒结算并发各发一遍。
  */
 async function settleOneBoard(dateKey, grid, mode, cfg) {
   const settleId = settleDocId(dateKey, grid, mode);
   await ensureSettleCollection();
+
   try {
-    const snap = await db.collection(SETTLE_COLLECTION).doc(settleId).get();
-    if (snap && snap.data) return { skipped: true, settleId };
+    await db.collection(SETTLE_COLLECTION).doc(settleId).create({
+      data: {
+        dateKey,
+        grid,
+        mode,
+        status: 'processing',
+        startedAt: db.serverDate(),
+      },
+    });
   } catch (e) {
-    /* missing → continue */
+    // 已存在（settled / processing）→ 跳过，防止重复发奖
+    return { skipped: true, settleId };
   }
 
   const rewards = [
@@ -684,108 +694,125 @@ async function settleOneBoard(dateKey, grid, mode, cfg) {
   const streakEnabled = cfg.streakRewardEnabled !== false;
   const streakMin = Math.max(2, Math.floor(Number(cfg.streakMinDays) || 2));
   const streakPts = Math.max(0, Math.floor(Number(cfg.streakRewardPoints) || 0));
-  const rows = withCompetitionRanks(await fetchRankRows(dateKey, grid, mode));
-  const awards = [];
-  const first = rows[0] || null;
-  const championOpenid = first && first.openid ? String(first.openid) : '';
-  const championStreak = championOpenid
-    ? await resolveChampionStreak(dateKey, grid, mode, championOpenid)
-    : 0;
 
-  if (topEnabled) {
-    // 按并列名次发奖：两人并列第 1 都拿第 1 档；若无人第 2 名则第 2 档空缺
-    for (let i = 0; i < rows.length; i += 1) {
-      const row = rows[i];
-      const rank = Math.max(1, Number(row.rank) || 1);
-      if (rank > 3) break;
-      const points = rewards[rank - 1];
-      if (!row || !row.openid || points <= 0) continue;
+  try {
+    const rows = withCompetitionRanks(await fetchRankRows(dateKey, grid, mode));
+    const awards = [];
+    const first = rows[0] || null;
+    const championOpenid = first && first.openid ? String(first.openid) : '';
+    const championStreak = championOpenid
+      ? await resolveChampionStreak(dateKey, grid, mode, championOpenid)
+      : 0;
+
+    if (topEnabled) {
+      // 按并列名次发奖：两人并列第 1 都拿第 1 档；若无人第 2 名则第 2 档空缺
+      for (let i = 0; i < rows.length; i += 1) {
+        const row = rows[i];
+        const rank = Math.max(1, Number(row.rank) || 1);
+        if (rank > 3) break;
+        const points = rewards[rank - 1];
+        if (!row || !row.openid || points <= 0) continue;
+        try {
+          await applyUserPoints(db, _, {
+            openid: row.openid,
+            delta: points,
+            reason: 'puzzle_rank',
+            title: `拼图日榜第${rank}名`,
+            meta: {
+              dateKey,
+              grid,
+              mode,
+              rank,
+              moves: row.moves,
+              seconds: row.seconds,
+              settleId,
+              tied: i > 0 && rankScoreEqual(row, rows[i - 1]),
+            },
+          });
+          awards.push({
+            openid: row.openid,
+            nickName: row.nickName || '',
+            rank,
+            points,
+            type: 'top',
+          });
+        } catch (err) {
+          console.error('[puzzleGame] rank award', settleId, rank, err);
+        }
+      }
+    }
+
+    let streakAward = null;
+    if (
+      streakEnabled &&
+      championOpenid &&
+      championStreak >= streakMin &&
+      streakPts > 0
+    ) {
       try {
         await applyUserPoints(db, _, {
-          openid: row.openid,
-          delta: points,
-          reason: 'puzzle_rank',
-          title: `拼图日榜第${rank}名`,
+          openid: championOpenid,
+          delta: streakPts,
+          reason: 'puzzle_streak',
+          title: `拼图连冠×${championStreak}`,
           meta: {
             dateKey,
             grid,
             mode,
-            rank,
-            moves: row.moves,
-            seconds: row.seconds,
+            streak: championStreak,
             settleId,
-            tied: i > 0 && rankScoreEqual(row, rows[i - 1]),
           },
         });
-        awards.push({
-          openid: row.openid,
-          nickName: row.nickName || '',
-          rank,
-          points,
-          type: 'top',
-        });
-      } catch (e) {
-        console.error('[puzzleGame] rank award', settleId, rank, e);
+        streakAward = {
+          openid: championOpenid,
+          nickName: (first && first.nickName) || '',
+          streak: championStreak,
+          points: streakPts,
+          type: 'streak',
+        };
+        awards.push(streakAward);
+      } catch (err) {
+        console.error('[puzzleGame] streak award', settleId, err);
       }
     }
-  }
 
-  let streakAward = null;
-  if (
-    streakEnabled &&
-    championOpenid &&
-    championStreak >= streakMin &&
-    streakPts > 0
-  ) {
+    await db.collection(SETTLE_COLLECTION).doc(settleId).set({
+      data: {
+        dateKey,
+        grid,
+        mode,
+        status: 'done',
+        enabled: topEnabled,
+        streakEnabled,
+        championOpenid,
+        championNickName: (first && first.nickName) || '',
+        championStreak,
+        awards,
+        streakAward,
+        settledAt: db.serverDate(),
+      },
+    });
+    return {
+      skipped: false,
+      settleId,
+      awards,
+      championStreak,
+      championOpenid,
+    };
+  } catch (e) {
     try {
-      await applyUserPoints(db, _, {
-        openid: championOpenid,
-        delta: streakPts,
-        reason: 'puzzle_streak',
-        title: `拼图连冠×${championStreak}`,
-        meta: {
-          dateKey,
-          grid,
-          mode,
-          streak: championStreak,
-          settleId,
+      await db.collection(SETTLE_COLLECTION).doc(settleId).update({
+        data: {
+          status: 'failed',
+          error: String((e && e.message) || e).slice(0, 200),
+          failedAt: db.serverDate(),
         },
       });
-      streakAward = {
-        openid: championOpenid,
-        nickName: (first && first.nickName) || '',
-        streak: championStreak,
-        points: streakPts,
-        type: 'streak',
-      };
-      awards.push(streakAward);
-    } catch (e) {
-      console.error('[puzzleGame] streak award', settleId, e);
+    } catch (e2) {
+      /* ignore */
     }
+    throw e;
   }
-
-  await db.collection(SETTLE_COLLECTION).doc(settleId).set({
-    data: {
-      dateKey,
-      grid,
-      mode,
-      enabled: topEnabled,
-      streakEnabled,
-      championOpenid,
-      championNickName: (first && first.nickName) || '',
-      championStreak,
-      awards,
-      streakAward,
-      settledAt: db.serverDate(),
-    },
-  });
-  return {
-    skipped: false,
-    settleId,
-    awards,
-    championStreak,
-    championOpenid,
-  };
 }
 
 async function settleRankDay(dateKey, cfgInput) {
