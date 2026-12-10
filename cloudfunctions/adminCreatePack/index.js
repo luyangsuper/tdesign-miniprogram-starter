@@ -55,12 +55,42 @@ exports.main = async (event) => {
   const previewVideoFileID = '';
   const emojiFileIDs = Array.isArray(event.emojiFileIDs) ? event.emojiFileIDs.filter(Boolean) : [];
   const rawAnim = Array.isArray(event.emojiAnimFileIDs) ? event.emojiAnimFileIDs : [];
+  let lastAnimIdx = -1;
+  if (isEmojiType(contentType)) {
+    for (let i = 0; i < rawAnim.length; i += 1) {
+      if (String(rawAnim[i] || '').trim()) lastAnimIdx = i;
+    }
+  }
+  const animLen = isEmojiType(contentType)
+    ? Math.max(emojiFileIDs.length, lastAnimIdx + 1)
+    : emojiFileIDs.length;
   const emojiAnimFileIDs = isEmojiType(contentType)
-    ? emojiFileIDs.map((_, i) => {
+    ? Array.from({ length: animLen }, (_, i) => {
         const id = rawAnim[i];
-        return id ? String(id) : '';
+        return id ? String(id).trim() : '';
       })
     : emojiFileIDs.map(() => '');
+  const rawMeanings = Array.isArray(event.emojiMeanings) ? event.emojiMeanings : [];
+  const emojiMeanings = emojiFileIDs.map((_, i) =>
+    String(rawMeanings[i] || '')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .slice(0, 80),
+  );
+  const rawAnimMeanings = Array.isArray(event.emojiAnimMeanings) ? event.emojiAnimMeanings : [];
+  const emojiAnimMeanings = emojiAnimFileIDs.map((fid, i) =>
+    fid
+      ? String(rawAnimMeanings[i] || '')
+          .replace(/\s+/g, ' ')
+          .trim()
+          .slice(0, 80)
+      : '',
+  );
+  const emojiMeaningsText = Array.from(
+    new Set([...emojiMeanings, ...emojiAnimMeanings].filter(Boolean)),
+  )
+    .join(' ')
+    .slice(0, 2000);
   const categoryId = String(event.categoryId || '').trim();
   const rawPublishAt = Math.floor(Number(event.publishAt) || 0);
   const publishAt = isDraft && rawPublishAt > 0 ? rawPublishAt : 0;
@@ -122,6 +152,9 @@ exports.main = async (event) => {
         previewVideoFileID,
         emojiFileIDs,
         emojiAnimFileIDs,
+        emojiMeanings,
+        emojiAnimMeanings,
+        emojiMeaningsText,
         pairKeys,
         previewCount: previewFileIDs.length + (previewVideoFileID ? 1 : 0),
         emojiCount: emojiFileIDs.length,

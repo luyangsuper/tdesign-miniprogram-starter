@@ -29,7 +29,7 @@ const {
 } = require('./dbIndexes');
 
 /** 当前代码期望的云库结构版本；加字段/规则时 +1 */
-const SCHEMA_VERSION = 2;
+const SCHEMA_VERSION = 4;
 
 function asString(v) {
   return v == null ? '' : String(v);
@@ -107,25 +107,61 @@ function alignPackDoc(doc, ctx) {
   let emojiAnimFileIDs;
   if (isEmojiType(type)) {
     const rawAnim = Array.isArray(doc.emojiAnimFileIDs) ? doc.emojiAnimFileIDs : [];
-    emojiAnimFileIDs = emojiFileIDs.map((_, i) =>
-      rawAnim[i] ? String(rawAnim[i]) : '',
+    let lastAnimIdx = -1;
+    for (let i = 0; i < rawAnim.length; i += 1) {
+      if (asString(rawAnim[i]).trim()) lastAnimIdx = i;
+    }
+    const animLen = Math.max(emojiFileIDs.length, lastAnimIdx + 1);
+    emojiAnimFileIDs = Array.from({ length: animLen }, (_, i) =>
+      rawAnim[i] ? String(rawAnim[i]).trim() : '',
     );
   } else {
     emojiAnimFileIDs = emojiFileIDs.map(() => '');
   }
   if (
     !Array.isArray(doc.emojiAnimFileIDs) ||
-    doc.emojiAnimFileIDs.length !== emojiFileIDs.length ||
-    (isEmojiType(type) && !sameStringArray(doc.emojiAnimFileIDs, emojiAnimFileIDs))
+    !sameStringArray(doc.emojiAnimFileIDs, emojiAnimFileIDs)
   ) {
-    if (
-      isEmojiType(type) ||
-      !Array.isArray(doc.emojiAnimFileIDs) ||
-      doc.emojiAnimFileIDs.length !== emojiFileIDs.length
-    ) {
-      patch.emojiAnimFileIDs = emojiAnimFileIDs;
-      fields.push('emojiAnimFileIDs');
-    }
+    patch.emojiAnimFileIDs = emojiAnimFileIDs;
+    fields.push('emojiAnimFileIDs');
+  }
+
+  const rawMeanings = Array.isArray(doc.emojiMeanings) ? doc.emojiMeanings : [];
+  const emojiMeanings = emojiFileIDs.map((_, i) =>
+    asString(rawMeanings[i]).replace(/\s+/g, ' ').trim().slice(0, 80),
+  );
+  if (
+    !Array.isArray(doc.emojiMeanings) ||
+    doc.emojiMeanings.length !== emojiFileIDs.length ||
+    !sameStringArray(doc.emojiMeanings, emojiMeanings)
+  ) {
+    patch.emojiMeanings = emojiMeanings;
+    fields.push('emojiMeanings');
+  }
+  const rawAnimMeanings = Array.isArray(doc.emojiAnimMeanings)
+    ? doc.emojiAnimMeanings
+    : [];
+  const emojiAnimMeanings = emojiAnimFileIDs.map((fid, i) =>
+    fid
+      ? asString(rawAnimMeanings[i]).replace(/\s+/g, ' ').trim().slice(0, 80)
+      : '',
+  );
+  if (
+    !Array.isArray(doc.emojiAnimMeanings) ||
+    doc.emojiAnimMeanings.length !== emojiAnimFileIDs.length ||
+    !sameStringArray(doc.emojiAnimMeanings, emojiAnimMeanings)
+  ) {
+    patch.emojiAnimMeanings = emojiAnimMeanings;
+    fields.push('emojiAnimMeanings');
+  }
+  const expectMeaningsText = Array.from(
+    new Set([...emojiMeanings, ...emojiAnimMeanings].filter(Boolean)),
+  )
+    .join(' ')
+    .slice(0, 2000);
+  if (asString(doc.emojiMeaningsText) !== expectMeaningsText) {
+    patch.emojiMeaningsText = expectMeaningsText;
+    fields.push('emojiMeaningsText');
   }
 
   ensureField(doc, patch, fields, 'previewVideoFileID', '');

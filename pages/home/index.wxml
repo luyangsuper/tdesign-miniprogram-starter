@@ -71,7 +71,7 @@
         t-class="home__search-input"
         value="{{keyword}}"
         shape="round"
-        placeholder="搜索标题 / 简介 / 分类"
+        placeholder="搜索标题 / 表情含义 / 分类"
         clearable
         focus="{{searchFocus}}"
         bind:change="onSearchChange"
@@ -194,9 +194,9 @@
               >松手刷新</view>
             </view>
             <view id="homeScrollerTop" class="home__scroller-anchor" />
-            <!-- 入口卡统一间距：与下方合集 rowGap 一致 -->
+            <!-- 入口卡统一间距：与下方合集 rowGap 一致；搜索时收起让结果直达顶部 -->
             <view
-              wx:if="{{!selectMode}}"
+              wx:if="{{!selectMode && !keyword}}"
               class="home__entry-stack"
               style="gap: {{rowGap}}px; margin-bottom: {{rowGap}}px;"
             >
@@ -286,10 +286,11 @@
               </view>
             </view>
 
-            <!-- 搜索命中素材库（与合集列表并行，轻量横滑） -->
+            <!-- 搜索命中素材库（与合集列表并行，轻量横滑，统一卡片样式） -->
             <view
               wx:if="{{!selectMode && keyword && (libSearchHits.length || libSearchLoading)}}"
               class="home__lib-hits"
+              style="margin-bottom: {{rowGap}}px;"
             >
               <view class="home__lib-hits-head">
                 <text class="home__lib-hits-title">素材库</text>
@@ -410,6 +411,13 @@
                           <text>{{item.pack.mood.label}}</text>
                         </view>
                         <text wx:else class="home__pack-row-more">更多</text>
+                      </view>
+                      <view
+                        wx:if="{{item.pack.matchedMeaningText}}"
+                        class="home__pack-row-match"
+                      >
+                        <text class="home__pack-row-match-label">命中表情</text>
+                        <text class="home__pack-row-match-text">{{item.pack.matchedMeaningText}}</text>
                       </view>
                       <view
                         class="home__pack-row-grid"

@@ -175,14 +175,17 @@ function buildSaveLabel(
 function isSlotSelectable(slot, downloadReady, variant) {
   if (!downloadReady) return false;
   if (variant === 'anim' && !slot.hasAnim) return false;
+  if (variant === 'static' && slot.hasStatic === false) return false;
   return true;
 }
 
-/** 动态变体只展示有动图的槽；静图/缺动态槽切过去直接隐藏 */
+/** 静态变体只展示有静图的槽；动态变体只展示有动图的槽 */
 function slotsVisibleForVariant(slots, variant) {
   const list = slots || [];
-  if (variant !== 'anim') return list;
-  return list.filter((s) => s && (s.hasAnim || s.mediaKind === 'video'));
+  if (variant === 'anim') {
+    return list.filter((s) => s && (s.hasAnim || s.mediaKind === 'video'));
+  }
+  return list.filter((s) => s && (s.hasStatic !== false || s.mediaKind === 'video'));
 }
 
 /** 保存区只展示当前变体原图；未就绪不回落 preview，避免双倍 CDN */

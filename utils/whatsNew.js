@@ -9,13 +9,24 @@ const STORAGE_KEY = 'whats_new_seen_version';
  * 与 package.json version 对齐；发版必改。
  * 未在 RELEASES 里登记的版本不会出红点。
  */
-export const APP_VERSION = '3.7.0';
+export const APP_VERSION = '3.8.0';
 
 /**
  * @typedef {{ version: string, title?: string, items: string[] }} WhatsNewRelease
  * @type {WhatsNewRelease[]}
  */
 export const RELEASES = [
+  {
+    version: '3.8.0',
+    title: '更新说明',
+    items: [
+      '首页搜索升级：支持直接搜索合集内单张表情的含义，找图更精准',
+      '搜索命中合集时优先展示对应的动态表情，并标注命中的表情文案',
+      '搜索界面更清爽：输入关键词时自动收起推荐入口，素材库命中区统一卡片底色',
+      '合集详情页精简展示：去掉多余的「原图 1」编号行，浏览和保存更利落',
+      '静/动合集槽位展示优化：仅静态或仅动态的表情各自清晰呈现，互不干扰',
+    ],
+  },
   {
     version: '3.7.0',
     title: '更新说明',

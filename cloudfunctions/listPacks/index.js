@@ -66,6 +66,9 @@ function buildKeywordCond(keyword) {
     { title: re },
     { description: re },
     { categoryName: re },
+    { emojiMeaningsText: re },
+    { emojiMeanings: re },
+    { emojiAnimMeanings: re },
   ]);
 }
 
@@ -98,6 +101,9 @@ const PACK_FIELDS = {
   previewCount: true,
   emojiFileIDs: true,
   emojiAnimFileIDs: true,
+  emojiMeanings: true,
+  emojiAnimMeanings: true,
+  emojiMeaningsText: true,
   emojiCount: true,
   downloadCount: true,
   viewCount: true,
@@ -248,13 +254,95 @@ function needsPreviewGrid(contentType) {
   return t === 'emoji' || t === 'avatar';
 }
 
+function normalizeMeaningKey(raw) {
+  return String(raw || '')
+    .trim()
+    .toLowerCase()
+    .replace(/[\s\u3000]+/g, '')
+    .replace(/[，。！？、；：,.!?;:~～—\-_"'“”‘’()（）【】[\]<>《》…·]+/g, '');
+}
+
+function findMatchedMeanings(pack, keyword) {
+  const kw = String(keyword || '').trim().toLowerCase();
+  if (!kw) {
+    return {
+      animFileIDs: [],
+      staticOnlyFileIDs: [],
+      texts: [],
+    };
+  }
+  const statics = Array.isArray(pack && pack.emojiFileIDs) ? pack.emojiFileIDs : [];
+  const anims = Array.isArray(pack && pack.emojiAnimFileIDs) ? pack.emojiAnimFileIDs : [];
+  const sMeanings = Array.isArray(pack && pack.emojiMeanings) ? pack.emojiMeanings : [];
+  const aMeanings = Array.isArray(pack && pack.emojiAnimMeanings) ? pack.emojiAnimMeanings : [];
+
+  const animFileIDs = [];
+  const staticOnlyFileIDs = [];
+  const matchedAnimKeys = new Set();
+  const texts = [];
+  const seenText = new Set();
+
+  const recordText = (m) => {
+    const t = String(m || '').trim();
+    if (!t || seenText.has(t) || texts.length >= 3) return;
+    seenText.add(t);
+    texts.push(t);
+  };
+
+  // 1) 先收集命中动态含义的动图（最精准，避免静/动顺序不一致时推错图）
+  for (let i = 0; i < anims.length; i += 1) {
+    const afid = String(anims[i] || '').trim();
+    const am = String(aMeanings[i] || '').trim();
+    if (!afid || !am) continue;
+    if (am.toLowerCase().includes(kw)) {
+      if (!animFileIDs.includes(afid)) animFileIDs.push(afid);
+      const key = normalizeMeaningKey(am);
+      if (key) matchedAnimKeys.add(key);
+      recordText(am);
+    }
+  }
+
+  // 2) 再检查静态含义：若同槽位已对齐且有动图（或同含义动图已命中），优先展示动图，不重复展静图
+  for (let i = 0; i < statics.length; i += 1) {
+    const sfid = String(statics[i] || '').trim();
+    const sm = String(sMeanings[i] || '').trim();
+    if (!sfid || !sm) continue;
+    if (!sm.toLowerCase().includes(kw)) continue;
+
+    recordText(sm);
+    const sKey = normalizeMeaningKey(sm);
+    if (sKey && matchedAnimKeys.has(sKey)) {
+      // 同含义已有动图命中，首页只展示动图即可
+      continue;
+    }
+
+    const pairAnimId = String(anims[i] || '').trim();
+    const pairAnimMeaning = String(aMeanings[i] || '').trim();
+    // 同槽有动图且动图未写不同含义（或含义一致）时，优先用该动图
+    if (
+      pairAnimId &&
+      (!pairAnimMeaning || normalizeMeaningKey(pairAnimMeaning) === sKey)
+    ) {
+      if (!animFileIDs.includes(pairAnimId)) animFileIDs.push(pairAnimId);
+      continue;
+    }
+
+    if (!staticOnlyFileIDs.includes(sfid)) {
+      staticOnlyFileIDs.push(sfid);
+    }
+  }
+
+  return { animFileIDs, staticOnlyFileIDs, texts };
+}
+
 /**
  * 四宫格用图优先级：
- * - 有预生成列表小图 previewThumbFileIDs 时优先（PC/导入发布已烘焙，列表免再压原图）
+ * - 搜索时（表情合集）：优先展示命中的动态图；若本合集有动态图，优先只展示动态图（避免同图静/动重复出现）
+ * - 无搜索且有预生成列表小图 previewThumbFileIDs 时优先（PC/导入发布已烘焙，列表免再压原图）
  * - 表情：动图 emojiAnim → 静图 emoji → 预览图 → 封面
  * - 头像：原图 emoji → 预览图 → 封面（不用拼图封面优先）
  */
-function pickGridFileIDs(pack, contentType) {
+function pickGridFileIDs(pack, contentType, matched = null) {
   const coverId = resolveCoverFileID(pack);
   const thumbs = Array.isArray(pack && pack.previewThumbFileIDs)
     ? pack.previewThumbFileIDs
@@ -274,9 +362,39 @@ function pickGridFileIDs(pack, contentType) {
     if (!s || ids.includes(s) || ids.length >= 6) return;
     ids.push(s);
   };
-  // 预烘焙小图足够时直接用，不再走原图 + COS imageMogr2
+
+  const matchedAnims = Array.isArray(matched && matched.animFileIDs)
+    ? matched.animFileIDs
+    : [];
+  const matchedStatics = Array.isArray(matched && matched.staticOnlyFileIDs)
+    ? matched.staticOnlyFileIDs
+    : [];
+
+  if (contentType !== 'avatar' && (matchedAnims.length || matchedStatics.length)) {
+    matchedAnims.forEach(push);
+    // 有命中动图时，剩余格子优先用同一合集的其他动图填满，不混入重复静图
+    if (matchedAnims.length > 0) {
+      anims.forEach(push);
+      if (ids.length < 4) {
+        matchedStatics.forEach(push);
+        statics.forEach(push);
+      }
+      return ids.slice(0, 6);
+    }
+    // 仅命中静图（该张无对应动图）：先露命中的静图，再用同合集动图补足
+    matchedStatics.forEach(push);
+    anims.forEach(push);
+    statics.forEach(push);
+    return ids.slice(0, 6);
+  }
+
+  if (contentType === 'avatar' && matchedStatics.length) {
+    matchedStatics.forEach(push);
+  }
+
+  // 预烘焙小图足够且无搜索命中时直接用，不再走原图 + COS imageMogr2
   const baked = thumbs.map((x) => String(x || '').trim()).filter(Boolean);
-  if (baked.length >= 4) {
+  if (!ids.length && baked.length >= 4) {
     baked.forEach(push);
     return ids.slice(0, 6);
   }
@@ -296,21 +414,33 @@ function pickGridFileIDs(pack, contentType) {
 
 async function mapPacksWithCovers(
   packs,
-  { forceRefresh = false, viralMin = 0, popularMin = 0, freshDays = DEFAULT_FRESH_DAYS } = {},
+  {
+    forceRefresh = false,
+    viralMin = 0,
+    popularMin = 0,
+    freshDays = DEFAULT_FRESH_DAYS,
+    keyword = '',
+  } = {},
 ) {
   const coverIds = packs.map((p) => resolveCoverFileID(p)).filter(Boolean);
   const previewIdSet = new Set(coverIds);
-  packs.forEach((p) => {
+  const matchedByPack = packs.map((p) => findMatchedMeanings(p, keyword));
+  packs.forEach((p, idx) => {
     const contentType = normalizeContentType(p && p.contentType);
     if (!needsPreviewGrid(contentType)) return;
-    pickGridFileIDs(p, contentType).forEach((id) => {
+    pickGridFileIDs(p, contentType, matchedByPack[idx]).forEach((id) => {
       if (id) previewIdSet.add(id);
     });
   });
   const urlMap = await resolveTempUrls(cloud, Array.from(previewIdSet), {
     forceRefresh,
   });
-  return packs.map((p) => {
+  return packs.map((p, idx) => {
+    const matched = matchedByPack[idx] || {
+      animFileIDs: [],
+      staticOnlyFileIDs: [],
+      texts: [],
+    };
     const coverId = resolveCoverFileID(p);
     const coverUrl = (coverId && urlMap[coverId]) || '';
     const cw = Number(p.coverWidth) || 0;
@@ -326,7 +456,7 @@ async function mapPacksWithCovers(
           .map((x) => String(x || '').trim())
           .filter(Boolean),
       );
-      const pairs = pickGridFileIDs(p, contentType)
+      const pairs = pickGridFileIDs(p, contentType, matched)
         .map((id) => {
           const fileID = String(id || '').trim();
           const url = (fileID && urlMap[fileID]) || '';
@@ -407,6 +537,8 @@ async function mapPacksWithCovers(
       isHot: moodId === 'viral' || moodId === 'popular',
       moodId,
       countText,
+      matchedMeanings: matched.texts,
+      matchedMeaningText: matched.texts.join(' · '),
       /** 末格 +N：总数减已露出的（格数-1）张；客户端再按偏好截断 */
       moreCount:
         gridTotal > previewSlotCap ? gridTotal - (previewSlotCap - 1) : 0,
@@ -778,6 +910,7 @@ exports.main = async (event = {}) => {
       viralMin,
       popularMin,
       freshDays,
+      keyword,
     });
 
     return {

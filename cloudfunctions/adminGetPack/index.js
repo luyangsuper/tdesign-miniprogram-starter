@@ -130,6 +130,14 @@ exports.main = async (event) => {
         previewFiles: mapFiles(pack.previewFileIDs).filter((f) => f && !f.isVideo),
         emojiFiles,
         emojiAnimFiles: contentType === 'emoji' ? emojiAnimFiles : [],
+        emojiMeanings: (pack.emojiFileIDs || []).filter(Boolean).map((_, i) =>
+          String((Array.isArray(pack.emojiMeanings) && pack.emojiMeanings[i]) || '').trim(),
+        ),
+        emojiAnimMeanings: (pack.emojiAnimFileIDs || []).map((fid, i) =>
+          String(fid || '').trim()
+            ? String((Array.isArray(pack.emojiAnimMeanings) && pack.emojiAnimMeanings[i]) || '').trim()
+            : '',
+        ),
         notifiedAt: toMs(pack.notifiedAt),
         publishAt: toMs(pack.publishAt),
         notifyOnPublish: !!pack.notifyOnPublish,

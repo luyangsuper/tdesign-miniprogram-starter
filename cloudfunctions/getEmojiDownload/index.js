@@ -177,17 +177,21 @@ exports.main = async (event) => {
     }
 
     const emojiFileIDs = pack.emojiFileIDs || [];
-    if (index >= emojiFileIDs.length) {
+    const emojiAnimFileIDs = pack.emojiAnimFileIDs || [];
+    const slotCount = Math.max(emojiFileIDs.length, emojiAnimFileIDs.length);
+    if (index >= slotCount) {
       return { ok: false, code: 'OUT_OF_RANGE', message: '原图不存在' };
     }
 
     let fileID = emojiFileIDs[index];
     if (variant === 'anim') {
-      const animId = (pack.emojiAnimFileIDs || [])[index];
+      const animId = emojiAnimFileIDs[index];
       if (!animId || !String(animId).trim()) {
         return { ok: false, code: 'NO_ANIM', message: '该张无动态原图' };
       }
       fileID = animId;
+    } else if (!fileID || !String(fileID).trim()) {
+      return { ok: false, code: 'NO_STATIC', message: '该张无静态原图' };
     }
 
     // 先确认原图可下发；静态表情 PNG 再按需转 GIF（微信表情包导入需 GIF）

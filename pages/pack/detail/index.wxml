@@ -342,8 +342,8 @@
             class="detail__slot-bar {{item.selected ? 'detail__slot-bar--on' : ''}}"
             aria-hidden="true"
           />
-          <view class="detail__slot-label">{{item.label}}</view>
           <t-button
+            t-class="detail__slot-btn"
             size="small"
             theme="{{downloadReady ? 'primary' : 'default'}}"
             variant="outline"

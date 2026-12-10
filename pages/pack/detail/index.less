@@ -700,11 +700,18 @@
     animation: detail-slot-shimmer 1.2s ease-in-out infinite;
   }
 
+  &__slot-btn {
+    margin-top: 10rpx !important;
+  }
+
   &__slot-label {
     margin: 8rpx 0 12rpx;
     .ui-caption();
     color: var(--td-text-color-primary);
     text-align: center;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
   &__redeem-body {

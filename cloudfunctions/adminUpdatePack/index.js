@@ -48,10 +48,19 @@ exports.main = async (event) => {
   const previewVideoFileID = '';
   const emojiFileIDs = Array.isArray(event.emojiFileIDs) ? event.emojiFileIDs.filter(Boolean) : [];
   const rawAnim = Array.isArray(event.emojiAnimFileIDs) ? event.emojiAnimFileIDs : [];
+  let lastAnimIdx = -1;
+  if (isEmojiType(contentType)) {
+    for (let i = 0; i < rawAnim.length; i += 1) {
+      if (String(rawAnim[i] || '').trim()) lastAnimIdx = i;
+    }
+  }
+  const animLen = isEmojiType(contentType)
+    ? Math.max(emojiFileIDs.length, lastAnimIdx + 1)
+    : emojiFileIDs.length;
   const emojiAnimFileIDs = isEmojiType(contentType)
-    ? emojiFileIDs.map((_, i) => {
+    ? Array.from({ length: animLen }, (_, i) => {
         const id = rawAnim[i];
-        return id ? String(id) : '';
+        return id ? String(id).trim() : '';
       })
     : emojiFileIDs.map(() => '');
 
@@ -134,6 +143,46 @@ exports.main = async (event) => {
     const removed = oldFiles.filter((id) => !newFiles.includes(id));
 
     const pairKeys = Array.isArray(event.pairKeys) ? event.pairKeys.filter(Boolean) : [];
+    const oldMeaningsByFileID = new Map();
+    const oldEmojiIDs = Array.isArray(old.emojiFileIDs) ? old.emojiFileIDs : [];
+    const oldMeanings = Array.isArray(old.emojiMeanings) ? old.emojiMeanings : [];
+    oldEmojiIDs.forEach((fid, idx) => {
+      const m = String(oldMeanings[idx] || '').trim();
+      if (fid && m) oldMeaningsByFileID.set(String(fid), m);
+    });
+    const hasExplicitMeanings = Array.isArray(event.emojiMeanings);
+    const emojiMeanings = emojiFileIDs.map((fid, i) => {
+      const raw = hasExplicitMeanings
+        ? event.emojiMeanings[i]
+        : oldMeaningsByFileID.get(String(fid)) || oldMeanings[i] || '';
+      return String(raw || '')
+        .replace(/\s+/g, ' ')
+        .trim()
+        .slice(0, 80);
+    });
+    const oldAnimMeaningsByFileID = new Map();
+    const oldAnimIDs = Array.isArray(old.emojiAnimFileIDs) ? old.emojiAnimFileIDs : [];
+    const oldAnimMeanings = Array.isArray(old.emojiAnimMeanings) ? old.emojiAnimMeanings : [];
+    oldAnimIDs.forEach((fid, idx) => {
+      const m = String(oldAnimMeanings[idx] || '').trim();
+      if (fid && m) oldAnimMeaningsByFileID.set(String(fid), m);
+    });
+    const hasExplicitAnimMeanings = Array.isArray(event.emojiAnimMeanings);
+    const emojiAnimMeanings = emojiAnimFileIDs.map((fid, i) => {
+      if (!fid) return '';
+      const raw = hasExplicitAnimMeanings
+        ? event.emojiAnimMeanings[i]
+        : oldAnimMeaningsByFileID.get(String(fid)) || oldAnimMeanings[i] || '';
+      return String(raw || '')
+        .replace(/\s+/g, ' ')
+        .trim()
+        .slice(0, 80);
+    });
+    const emojiMeaningsText = Array.from(
+      new Set([...emojiMeanings, ...emojiAnimMeanings].filter(Boolean)),
+    )
+      .join(' ')
+      .slice(0, 2000);
     const staticDriveUrl = String(event.staticDriveUrl || '').trim().slice(0, 500);
     const animDriveUrl = isEmojiType(contentType)
       ? String(event.animDriveUrl || '').trim().slice(0, 500)
@@ -154,6 +203,9 @@ exports.main = async (event) => {
       previewVideoFileID,
       emojiFileIDs,
       emojiAnimFileIDs,
+      emojiMeanings,
+      emojiAnimMeanings,
+      emojiMeaningsText,
       pairKeys,
       previewCount: previewFileIDs.length + (previewVideoFileID ? 1 : 0),
       emojiCount: emojiFileIDs.length,

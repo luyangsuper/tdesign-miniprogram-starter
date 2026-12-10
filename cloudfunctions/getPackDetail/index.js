@@ -47,10 +47,17 @@ async function getDetail(packId, OPENID) {
 
   const contentType = normalizeContentType(pack.contentType);
   const emojiFileIDs = pack.emojiFileIDs || [];
-  const emojiCount = emojiFileIDs.length;
   // 暂时屏蔽预览视频展示：只保留预览图
   const { previewFileIDs } = splitPreviewFileIDs(pack);
   const emojiAnimFileIDs = isEmojiType(contentType) ? pack.emojiAnimFileIDs || [] : [];
+  const slotCount = Math.max(emojiFileIDs.length, emojiAnimFileIDs.length);
+  const emojiCount = emojiFileIDs.length;
+  const rawMeanings = Array.isArray(pack.emojiMeanings) ? pack.emojiMeanings : [];
+  const rawAnimMeanings = Array.isArray(pack.emojiAnimMeanings) ? pack.emojiAnimMeanings : [];
+  const emojiMeanings = emojiFileIDs.map((_, i) => String(rawMeanings[i] || '').trim());
+  const emojiAnimMeanings = emojiAnimFileIDs.map((fid, i) =>
+    String(fid || '').trim() ? String(rawAnimMeanings[i] || '').trim() : '',
+  );
   const pairKeys = Array.isArray(pack.pairKeys) ? pack.pairKeys : [];
 
   const urlMap = await resolveTempUrls(cloud, [
@@ -69,20 +76,27 @@ async function getDetail(packId, OPENID) {
     urlMap[pack.coverFileID] ||
     (contentType === 'video' ? previewUrls.find(Boolean) || '' : '') ||
     '';
-  const slots = Array.from({ length: emojiCount }, (_, i) => {
+  const slots = Array.from({ length: slotCount }, (_, i) => {
+    const staticId = String(emojiFileIDs[i] || '').trim();
     const animId = String(emojiAnimFileIDs[i] || '').trim();
+    const meaning = emojiMeanings[i] || '';
+    const animMeaning = emojiAnimMeanings[i] || '';
+    const fallbackLabel = pairKeys[i] ? `#${pairKeys[i]}` : `${defaultLabel} ${i + 1}`;
     return {
       index: i,
       pairKey: pairKeys[i] || '',
+      meaning,
+      animMeaning,
       // 视频槽无独立预览图时用封面作缩略，避免把视频 URL 塞进 image
       previewUrl: previewUrls[i] || (contentType === 'video' ? coverUrl : ''),
       staticUrl: '',
       animUrl: '',
+      hasStatic: !!staticId,
       hasAnim: isEmojiType(contentType) && !!animId,
       staticReady: false,
       animReady: false,
       mediaKind: contentType === 'video' ? 'video' : 'image',
-      label: pairKeys[i] ? `#${pairKeys[i]}` : `${defaultLabel} ${i + 1}`,
+      label: meaning || animMeaning ? `${i + 1} · ${meaning || animMeaning}` : fallbackLabel,
     };
   });
 
@@ -138,6 +152,8 @@ async function getDetail(packId, OPENID) {
     previewUrls,
     previewVideoUrl,
     pairKeys,
+    emojiMeanings,
+    emojiAnimMeanings,
     slots,
     hasAnimAny,
     emojiCount,
@@ -171,14 +187,14 @@ async function resolveSlotUrls(packId, indexes, variant) {
   const wantAnim = variant === 'anim';
   const emojiFileIDs = pack.emojiFileIDs || [];
   const emojiAnimFileIDs = pack.emojiAnimFileIDs || [];
-  const emojiCount = emojiFileIDs.length;
+  const slotCount = Math.max(emojiFileIDs.length, emojiAnimFileIDs.length);
 
   const raw = Array.isArray(indexes) ? indexes : [];
   const idxList = Array.from(
     new Set(
       raw
         .map((n) => Math.floor(Number(n)))
-        .filter((n) => !Number.isNaN(n) && n >= 0 && n < emojiCount),
+        .filter((n) => !Number.isNaN(n) && n >= 0 && n < slotCount),
     ),
   ).slice(0, 40);
 
