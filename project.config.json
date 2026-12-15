@@ -76,10 +76,6 @@
       },
       {
         "type": "folder",
-        "value": "static/pricing"
-      },
-      {
-        "type": "folder",
         "value": "static/fonts"
       },
       {
@@ -330,7 +326,7 @@
       "less"
     ],
     "condition": false,
-    "ignoreUploadUnusedFiles": true,
+    "ignoreUploadUnusedFiles": false,
     "localPlugins": false,
     "compileWorklet": false,
     "lessSetting": {
@@ -348,8 +344,7 @@
       "cloudfunctions/**",
       "node_modules/**",
       ".miniprogram_npm_build/**",
-      "miniprogram_npm.bak_*",
-      "static/kubai-ui/**"
+      "miniprogram_npm.bak_*"
     ]
   },
   "condition": {

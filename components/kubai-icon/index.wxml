@@ -9,5 +9,6 @@
     class="kubai-icon"
     src="{{src}}"
     mode="aspectFit"
+    binderror="onImageError"
   />
 </view>

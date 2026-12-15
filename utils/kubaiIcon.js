@@ -1,13 +1,9 @@
 /**
- * Kubai UI 图标
- * - 接口返回 SVG；小程序 <image> 不支持网络 SVG，需 downloadFile 落到本地后再显示
- * - 后台把 icons.kubai.design 加入 downloadFile 合法域名（开发期可勾选不校验）
- * @see https://icons.kubai.design/docs/static/
+ * Kubai UI 图标（本地静态 PNG，零网络请求、零文件 I/O）
+ * 由 `npm run icons:gen -- --ui-png` 生成到 static/kubai-ui/ 与 utils/kubaiManifest.js
  */
 
-const KUBAI_ICON_API = 'https://icons.kubai.design/api/icon';
-/** 与原先本地 PNG 一致，偏清晰 */
-const KUBAI_ICON_SIZE = 96;
+import { KUBAI_FALLBACK_HEX, KUBAI_LOCAL_PATHS } from '~/utils/kubaiManifest';
 
 /** TDesign / 业务名 → Kubai kebab-case */
 const ALIAS = {
@@ -123,7 +119,6 @@ const KEEP_LIGHT_HEX = {
 };
 
 const memCache = Object.create(null);
-const inflight = Object.create(null);
 
 export function kubaiName(name) {
   const key = String(name || '').trim();
@@ -158,94 +153,44 @@ export function normalizeKubaiHex(color) {
   return hex;
 }
 
-export function buildKubaiIconUrl(name, color) {
+/**
+ * 同步解析本地静态图标路径（无 wx.downloadFile / fs.accessSync）。
+ */
+export function resolveKubaiIconLocalSync(name, color) {
   const icon = kubaiName(name);
+  if (!icon) return '';
   const hex = normalizeKubaiHex(color);
-  return `${KUBAI_ICON_API}/${encodeURIComponent(icon)}.svg?color=${hex}&variant=color&size=${KUBAI_ICON_SIZE}`;
+  const key = `${icon}__${hex}`;
+  if (memCache[key]) return memCache[key];
+
+  let src = '';
+  if (KUBAI_LOCAL_PATHS[key]) {
+    src = KUBAI_LOCAL_PATHS[key];
+  } else if (KUBAI_FALLBACK_HEX[icon]) {
+    src = KUBAI_LOCAL_PATHS[`${icon}__${KUBAI_FALLBACK_HEX[icon]}`] || '';
+  }
+  if (src) memCache[key] = src;
+  return src;
 }
 
-/** @deprecated 请用 loadKubaiIconLocal；同步 URL 在真机 <image> 上往往空白 */
+export function buildKubaiIconUrl(name, color) {
+  return resolveKubaiIconLocalSync(name, color);
+}
+
+/** @deprecated 请用 resolveKubaiIconLocalSync */
 export function resolveKubaiIconSrc(name, color) {
-  return buildKubaiIconUrl(name, color);
+  return resolveKubaiIconLocalSync(name, color);
 }
 
 /** @deprecated */
 export function resolveKubaiIconPngSrc(name, color) {
-  return buildKubaiIconUrl(name, color);
-}
-
-function cacheKey(name, color) {
-  return `${kubaiName(name)}_${normalizeKubaiHex(color)}`;
-}
-
-function ensureIconDir(fs) {
-  const dir = `${wx.env.USER_DATA_PATH}/kubai-icons`;
-  try {
-    fs.accessSync(dir);
-  } catch (e) {
-    try {
-      fs.mkdirSync(dir, true);
-    } catch (err) {
-      /* ignore */
-    }
-  }
-  return dir;
+  return resolveKubaiIconLocalSync(name, color);
 }
 
 /**
- * 下载 SVG 到本地再给 <image> 用（小程序不支持网络 SVG）。
- * @returns {Promise<string>} 本地路径；失败时仍返回远程 URL 兜底
+ * 兼容旧异步签名，直接返回本地路径 Promise。
+ * @returns {Promise<string>}
  */
 export function loadKubaiIconLocal(name, color) {
-  const key = cacheKey(name, color);
-  if (memCache[key]) return Promise.resolve(memCache[key]);
-  if (inflight[key]) return inflight[key];
-
-  const url = buildKubaiIconUrl(name, color);
-  const fs = wx.getFileSystemManager();
-  const dir = ensureIconDir(fs);
-  const filePath = `${dir}/${key}.svg`;
-
-  try {
-    fs.accessSync(filePath);
-    memCache[key] = filePath;
-    return Promise.resolve(filePath);
-  } catch (e) {
-    /* need download */
-  }
-
-  inflight[key] = new Promise((resolve) => {
-    wx.downloadFile({
-      url,
-      filePath,
-      success: (res) => {
-        if (res && (res.statusCode === 200 || res.statusCode === 304)) {
-          memCache[key] = filePath;
-          resolve(filePath);
-          return;
-        }
-        // 部分基础库只给 tempFilePath
-        const temp = res && res.tempFilePath;
-        if (temp) {
-          try {
-            fs.saveFileSync(temp, filePath);
-            memCache[key] = filePath;
-            resolve(filePath);
-            return;
-          } catch (err) {
-            memCache[key] = temp;
-            resolve(temp);
-            return;
-          }
-        }
-        resolve(url);
-      },
-      fail: () => resolve(url),
-      complete: () => {
-        delete inflight[key];
-      },
-    });
-  });
-
-  return inflight[key];
+  return Promise.resolve(resolveKubaiIconLocalSync(name, color));
 }

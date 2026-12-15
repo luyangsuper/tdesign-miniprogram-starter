@@ -68,16 +68,33 @@
   background: var(--td-brand-color-light);
 }
 
-/* 实色圆角块 + 白图标 */
-.imghub__row-icon {
-  width: 96rpx;
-  height: 96rpx;
-  border-radius: 26rpx;
+/* 浅色底 + 主题色边框文字徽章，替代 icon */
+.imghub__row-badge {
+  position: relative;
+  width: 92rpx;
+  height: 92rpx;
+  border-radius: 24rpx;
+  border: 2rpx solid;
   display: flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  box-shadow: 0 8rpx 16rpx var(--td-shadow-1, transparent);
+  overflow: hidden;
+  box-sizing: border-box;
+}
+
+.imghub__row-badge-bg {
+  position: absolute;
+  inset: 0;
+  opacity: 0.1;
+}
+
+.imghub__row-badge-text {
+  position: relative;
+  font-size: 26rpx;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  line-height: 1;
 }
 
 .imghub__row-body {

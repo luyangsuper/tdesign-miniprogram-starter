@@ -1,4 +1,4 @@
-import { loadKubaiIconLocal } from '~/utils/kubaiIcon';
+import { resolveKubaiIconLocalSync } from '~/utils/kubaiIcon';
 
 function parseSize(size) {
   const raw = String(size || '48rpx').trim();
@@ -12,6 +12,7 @@ function parseSize(size) {
 Component({
   options: {
     styleIsolation: 'apply-shared',
+    pureDataPattern: /^_/,
   },
   properties: {
     /** 逻辑名或 Kubai kebab-case（见 utils/kubaiIcon ALIAS） */
@@ -40,34 +41,40 @@ Component({
     playing: false,
   },
   lifetimes: {
+    attached() {
+      this._attached = true;
+      this.syncIcon();
+    },
     detached() {
+      this._attached = false;
       if (this._playTimer) {
         clearTimeout(this._playTimer);
         this._playTimer = null;
       }
-      this._loadSeq = (this._loadSeq || 0) + 1;
     },
   },
   observers: {
-    'name, color, size': function sync(name, color, size) {
+    'name, color, size': function onPropsChange() {
+      if (this._attached) {
+        this.syncIcon();
+      }
+    },
+  },
+  methods: {
+    syncIcon() {
+      const { name, color, size } = this.properties;
       const { n, unit } = parseSize(size || '48rpx');
       const boxStyle = `width:${n}${unit};height:${n}${unit};`;
       const safeColor =
         color == null || color === '' ? '#07c160' : String(color);
-      if (!name) {
-        this.setData({ src: '', boxStyle });
-        return;
-      }
-      // 先更新尺寸，图标异步落本地后再填 src（网络 SVG 在 <image> 里不显示）
-      this.setData({ boxStyle });
-      const seq = (this._loadSeq = (this._loadSeq || 0) + 1);
-      loadKubaiIconLocal(name, safeColor).then((src) => {
-        if (seq !== this._loadSeq) return;
-        this.setData({ src: src || '' });
-      });
+      const src = name ? resolveKubaiIconLocalSync(name, safeColor) : '';
+      if (src === this.data.src && boxStyle === this.data.boxStyle) return;
+      this.setData({ src, boxStyle });
     },
-  },
-  methods: {
+    onImageError(e) {
+      // eslint-disable-next-line no-console
+      console.warn('[kubai-icon] image error:', this.data.src, e && e.detail);
+    },
     onTap() {
       if (!this.data.motion) return;
       this.play();

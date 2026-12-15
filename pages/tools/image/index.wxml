@@ -38,13 +38,9 @@
             hover-class="imghub__row--hover"
             hover-stay-time="80"
           >
-            <view class="imghub__row-icon" style="background: {{tool.color}};">
-              <kubai-icon
-                name="{{tool.icon}}"
-                size="52rpx"
-                color="#ffffff"
-                motion="{{false}}"
-              />
+            <view class="imghub__row-badge" style="color: {{tool.color}}; border-color: {{tool.color}};">
+              <view class="imghub__row-badge-bg" style="background: {{tool.color}};" />
+              <text class="imghub__row-badge-text">{{tool.badge}}</text>
             </view>
             <view class="imghub__row-body">
               <view class="imghub__row-head">

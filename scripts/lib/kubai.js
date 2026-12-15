@@ -21,7 +21,7 @@ function sleep(ms) {
 function fetchOnce(url, name) {
   return new Promise((resolve, reject) => {
     const lib = url.startsWith('https') ? https : http;
-    const req = lib.get(url, { headers: { Accept: 'image/svg+xml' } }, (res) => {
+    const req = lib.get(url, { family: 4, headers: { Accept: 'image/svg+xml' } }, (res) => {
       if (res.statusCode && res.statusCode >= 300 && res.statusCode < 400 && res.headers.location) {
         fetchOnce(res.headers.location, name).then(resolve, reject);
         res.resume();

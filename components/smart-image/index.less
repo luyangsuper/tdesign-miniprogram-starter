@@ -25,23 +25,31 @@
   }
 }
 
-.smart-img__inner,
-.smart-img__t {
-  position: absolute !important;
-  inset: 0 !important;
-  display: block !important;
-  width: 100% !important;
-  height: 100% !important;
+.smart-img__inner {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
 }
 
-.smart-img__load,
-.smart-img__err-wrap {
-  width: 100% !important;
-  height: 100% !important;
-  display: flex !important;
-  align-items: center !important;
-  justify-content: center !important;
-  box-sizing: border-box;
+.smart-img__native {
+  opacity: 0;
+  transition: opacity 0.16s ease-out;
+
+  &.is-ready {
+    opacity: 1;
+  }
+
+  &.is-circle {
+    border-radius: 50%;
+  }
+}
+
+.smart-img__skeleton--overlay {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
 }
 
 .smart-img__skeleton {

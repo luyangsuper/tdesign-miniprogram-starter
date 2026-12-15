@@ -1,11 +1,6 @@
 import config from '~/config';
 import { callFunction } from '~/utils/cloud';
 import { normalizeContentType, isEmojiType } from '~/utils/contentType';
-import {
-  packStaticFileId,
-  peekPackStaticUrl,
-  resolvePackStaticUrls,
-} from '~/utils/packStatic';
 
 const DEFAULT_COSTS = {
   static: 1,
@@ -503,13 +498,6 @@ function rawPricingPlans() {
 /** 已上云 ignore 的图：无临时链时返回空，避免本地路径 permission denied */
 function displayIconSrc(src) {
   const key = String(src || '').trim();
-  if (!key) return '';
-  if (/^https?:\/\//i.test(key) || key.startsWith('wxfile://') || key.startsWith('cloud://')) {
-    return key;
-  }
-  const peeked = peekPackStaticUrl(key);
-  if (peeked) return peeked;
-  if (packStaticFileId(key)) return '';
   return key;
 }
 
@@ -542,41 +530,7 @@ export function getPricingPlans() {
 }
 
 async function hydratePricingIconSrcs(pricing) {
-  if (!pricing || typeof pricing !== 'object') return pricing;
-  const vip = Array.isArray(pricing.vipPlans) ? pricing.vipPlans : [];
-  const pts = Array.isArray(pricing.pointPlans) ? pricing.pointPlans : [];
-  const strip = pricing.pointsStrip || null;
-  const locals = [
-    ...vip.map((x) => x && x.iconSrc),
-    ...pts.map((x) => x && x.iconSrc),
-    strip && strip.iconSrc,
-  ].filter(Boolean);
-  if (!locals.length) return withDisplayPricingIcons(pricing);
-  const urls = await resolvePackStaticUrls(locals);
-  const map = Object.create(null);
-  locals.forEach((k, i) => {
-    const hit = String(urls[i] || '').trim();
-    map[k] = hit || (packStaticFileId(k) ? '' : k);
-  });
-  const patch = (list) =>
-    (list || []).map((item) =>
-      item && item.iconSrc
-        ? { ...item, iconSrc: map[item.iconSrc] != null ? map[item.iconSrc] : item.iconSrc }
-        : item,
-    );
-  return {
-    ...pricing,
-    vipPlans: patch(vip),
-    pointPlans: patch(pts),
-    pointsStrip:
-      strip && strip.iconSrc
-        ? {
-            ...strip,
-            iconSrc:
-              map[strip.iconSrc] != null ? map[strip.iconSrc] : strip.iconSrc,
-          }
-        : strip,
-  };
+  return pricing;
 }
 
 /**
