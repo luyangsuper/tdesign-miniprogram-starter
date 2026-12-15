@@ -1,6 +1,7 @@
 import config from '~/config';
 import { callFunction } from '~/utils/cloud';
 import { normalizeContentType, isEmojiType } from '~/utils/contentType';
+import { PRICING_ICON_DATA } from '~/utils/pricingIcons';
 
 const DEFAULT_COSTS = {
   static: 1,
@@ -498,7 +499,7 @@ function rawPricingPlans() {
 /** 已上云 ignore 的图：无临时链时返回空，避免本地路径 permission denied */
 function displayIconSrc(src) {
   const key = String(src || '').trim();
-  return key;
+  return PRICING_ICON_DATA[key] || key;
 }
 
 function withDisplayPricingIcons(pricing) {
@@ -530,7 +531,7 @@ export function getPricingPlans() {
 }
 
 async function hydratePricingIconSrcs(pricing) {
-  return pricing;
+  return withDisplayPricingIcons(pricing);
 }
 
 /**

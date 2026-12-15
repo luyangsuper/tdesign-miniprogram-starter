@@ -16,7 +16,7 @@ const ROOT = path.join(__dirname, '..');
 const SIZE = 256;
 const PRICING_SIZE = 200;
 const TAB_SIZE = 81;
-const UI_SIZE = 64;
+const UI_SIZE = 48;
 const UI_PNG = process.argv.includes('--ui-png');
 /** @deprecated 同 --ui-png */
 const UI_ONLY = process.argv.includes('--ui') || UI_PNG;

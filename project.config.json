@@ -76,6 +76,14 @@
       },
       {
         "type": "folder",
+        "value": "static/pricing"
+      },
+      {
+        "type": "folder",
+        "value": "components/card"
+      },
+      {
+        "type": "folder",
         "value": "static/fonts"
       },
       {
@@ -326,7 +334,7 @@
       "less"
     ],
     "condition": false,
-    "ignoreUploadUnusedFiles": false,
+    "ignoreUploadUnusedFiles": true,
     "localPlugins": false,
     "compileWorklet": false,
     "lessSetting": {

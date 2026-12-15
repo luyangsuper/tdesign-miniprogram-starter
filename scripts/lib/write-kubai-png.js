@@ -52,7 +52,7 @@ async function writeKubaiPng(outPath, rawInput, size, opts = {}) {
         fit: 'contain',
         background: { r: 0, g: 0, b: 0, alpha: 0 },
       })
-      .png({ compressionLevel: 9, palette: true, colours: 64, quality: 75 })
+      .png({ compressionLevel: 9, palette: true, colours: 32, quality: 70 })
       .toFile(outPath);
     return;
   }
