@@ -28,7 +28,7 @@ function loadFromSource(source) {
       family: FONT_FAMILY,
       source,
       desc: { style: 'normal', weight: '700' },
-      scopes: ['webview'],
+      scopes: ['webview', 'native'],
       success() {
         loaded = true;
         resolve(true);

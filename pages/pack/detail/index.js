@@ -58,10 +58,16 @@ import {
 } from '~/utils/nativeAd';
 import { showPointsReward } from '~/utils/pointsReward';
 
-function calcSwiperHeight() {
+function calcSwiperHeight(ratio) {
   try {
     const { windowWidth } = getWindowInfoSafe();
-    return Math.max(240, Math.round(windowWidth));
+    const w = Math.max(240, Math.round(windowWidth || 375));
+    const r = Number(ratio);
+    if (r > 0.2 && r < 4) {
+      const clamped = Math.max(0.56, Math.min(1.55, r));
+      return Math.max(200, Math.round(w * clamped));
+    }
+    return w;
   } catch (e) {
     return 375;
   }
@@ -926,11 +932,17 @@ Page({
               : '保存原图';
       this._slotUrlPrefetching = false;
       this._lastPrefetchScroll = 0;
+      this._slideRatios = Object.create(null);
+      const initRatio = Number(pack && pack.coverRatio) || 0;
+      if (initRatio > 0.2 && initRatio < 4) {
+        this._slideRatios[0] = initRatio;
+      }
       this.setData({
         pack,
         emojiSlots,
         heroSlides,
         heroCurrent: 0,
+        swiperHeight: calcSwiperHeight(initRatio),
         contentType,
         isEmojiPack: isEmojiType(contentType),
         contentTypeName,
@@ -1353,10 +1365,38 @@ Page({
     this.settleConfirm(false);
   },
 
+  onHeroImageLoad(e) {
+    const idx = Number(
+      e && e.currentTarget && e.currentTarget.dataset && e.currentTarget.dataset.index,
+    );
+    const detail = (e && e.detail) || {};
+    const w = Number(detail.width) || 0;
+    const h = Number(detail.height) || 0;
+    if (!Number.isFinite(idx) || !w || !h) return;
+    const ratio = h / w;
+    if (!(ratio > 0.2 && ratio < 4)) return;
+    if (!this._slideRatios) this._slideRatios = Object.create(null);
+    this._slideRatios[idx] = ratio;
+    if (idx === (this.data.heroCurrent || 0)) {
+      const nextH = calcSwiperHeight(ratio);
+      if (Math.abs(nextH - (this.data.swiperHeight || 0)) > 4) {
+        this.setData({ swiperHeight: nextH });
+      }
+    }
+  },
+
   onHeroChange(e) {
     const current =
       e.detail && typeof e.detail.current === 'number' ? e.detail.current : 0;
-    this.setData({ heroCurrent: current });
+    const patch = { heroCurrent: current };
+    const r = this._slideRatios && this._slideRatios[current];
+    if (r) {
+      const nextH = calcSwiperHeight(r);
+      if (Math.abs(nextH - (this.data.swiperHeight || 0)) > 4) {
+        patch.swiperHeight = nextH;
+      }
+    }
+    this.setData(patch);
     this.pauseHeroVideoIfNeeded(current);
   },
 

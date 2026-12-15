@@ -342,7 +342,13 @@
 
             <block wx:if="{{!loading && listCount}}">
               <view class="home__feed" style="gap: {{rowGap}}px;">
-                <block wx:for="{{feedBlocks}}" wx:key="key">
+                <block
+                  wx:for="{{feedPages}}"
+                  wx:for-item="pageBlocks"
+                  wx:for-index="pageIdx"
+                  wx:key="pageIdx"
+                >
+                <block wx:for="{{pageBlocks}}" wx:key="key">
                   <!-- 表情 / 头像：四预览行（与上方 pane 左右 padding 对齐，不再叠一层） -->
                   <view
                     wx:if="{{item.type === 'row' && item.pack}}"
@@ -419,10 +425,7 @@
                         <text class="home__pack-row-match-label">命中表情</text>
                         <text class="home__pack-row-match-text">{{item.pack.matchedMeaningText}}</text>
                       </view>
-                      <view
-                        class="home__pack-row-grid"
-                        style="grid-template-columns: repeat({{previewRowCount}}, 1fr);"
-                      >
+                      <view class="home__pack-row-grid">
                         <view
                           wx:for="{{item.pack.previewSlots}}"
                           wx:for-item="slot"
@@ -540,6 +543,7 @@
                       binderror="onFeedAdError"
                     />
                   </view>
+                </block>
                 </block>
               </view>
               <view class="home__footer" wx:if="{{loadingMore}}">

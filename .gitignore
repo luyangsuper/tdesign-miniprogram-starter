@@ -110,6 +110,11 @@ miniprogram_npm
 .miniprogram_npm_build
 miniprogram_npm.bak_*
 
+# Windows reserved device name; shell redirects like `> NUL` can create a real file
+# that Git cannot mmap/index (fatal: mmap failed / unable to index file 'NUL')
+NUL
+nul
+
 .idea
 
 project.private.config.json

@@ -9,13 +9,24 @@ const STORAGE_KEY = 'whats_new_seen_version';
  * 与 package.json version 对齐；发版必改。
  * 未在 RELEASES 里登记的版本不会出红点。
  */
-export const APP_VERSION = '3.8.0';
+export const APP_VERSION = '3.9.0';
 
 /**
  * @typedef {{ version: string, title?: string, items: string[] }} WhatsNewRelease
  * @type {WhatsNewRelease[]}
  */
 export const RELEASES = [
+  {
+    version: '3.9.0',
+    title: '更新说明',
+    items: [
+      '全面优化页面切换与加载流畅度，图标与权益素材本地化，切页更跟手、更省流量',
+      '首页列表改用分段增量加载，下拉翻页更顺滑',
+      '合集封面与推荐卡片支持自动重试，加载占位更清晰',
+      '详情页竖长封面图支持自适应高度铺满展示，减少左右留白',
+      '图片工具箱列表升级为功能徽章卡片，分类一目了然',
+    ],
+  },
   {
     version: '3.8.0',
     title: '更新说明',

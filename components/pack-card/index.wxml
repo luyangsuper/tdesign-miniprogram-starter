@@ -8,24 +8,18 @@
   bindlongpress="onLongPress"
 >
   <view class="pack-card__media" style="height: {{mediaHeight}}px;">
-    <t-image
-      wx:if="{{coverUrl}}"
+    <smart-image
+      wx:if="{{coverUrl || coverFileID}}"
       class="pack-card__image"
-      t-class="pack-card__t-image"
-      t-class-image="{{coverReady ? 'pack-card__img pack-card__img--ready' : 'pack-card__img'}}"
-      t-class-load="pack-card__load"
       src="{{coverUrl}}"
+      file-id="{{coverFileID}}"
       mode="aspectFill"
       shape="square"
       lazy
-      loading="slot"
-      width="100%"
-      height="100%"
+      radius="0"
       bind:load="onCoverLoad"
-      bind:error="onCoverError"
-    >
-      <view slot="loading" class="pack-card__skeleton" aria-hidden="true" />
-    </t-image>
+      bind:fail="onCoverError"
+    />
     <view
       wx:if="{{typeBadge}}"
       class="pack-card__type-badge {{typeBadgeCompact ? 'pack-card__type-badge--compact' : ''}}"

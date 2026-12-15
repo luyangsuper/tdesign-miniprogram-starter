@@ -66,6 +66,8 @@
             shape="square"
             width="100%"
             height="{{swiperHeight}}px"
+            data-index="{{index}}"
+            bind:load="onHeroImageLoad"
           />
         </view>
       </swiper-item>

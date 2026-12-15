@@ -280,13 +280,13 @@ Page({
   data: {
     enable: false,
     loading: true,
-    /** 列表真源在 this._list，避免与 feedBlocks 双份 setData */
+    /** 列表真源在 this._list，避免与 feedPages 双份 setData */
     listCount: 0,
     /** 列表首屏/换筛入场动画开关（短时） */
     feedEnter: false,
     columns: [[], []],
-    /** 混合信息流：row / card / wall-grid / ad */
-    feedBlocks: [],
+    /** 分段混合信息流：按页二维数组，避免分页追加整表 setData */
+    feedPages: [],
     nativeAdUnitId: getNativeHomeFeedAdUnitId(),
     showFeedAds: shouldShowHomeFeedAds(),
     page: 1,
@@ -1309,6 +1309,17 @@ Page({
     );
   },
 
+  feedPagesFrom(list, showAds) {
+    const blocks = this.feedBlocksFrom(list, showAds);
+    if (!blocks.length) return [];
+    const CHUNK = 12;
+    const pages = [];
+    for (let i = 0; i < blocks.length; i += CHUNK) {
+      pages.push(blocks.slice(i, i + CHUNK));
+    }
+    return pages;
+  },
+
   applyPreviewRowCount(force) {
     const n = resolvePreviewRowCount();
     if (!force && n === this.data.previewRowCount) return;
@@ -1319,13 +1330,7 @@ Page({
     this.setData({
       previewRowCount: n,
       list,
-      feedBlocks: buildFeedBlocks(
-        list,
-        this.data.columnCount || 2,
-        resolveHomeFeedAdEvery(this.data.columnCount || 2),
-        showAds,
-        n,
-      ),
+      feedPages: this.feedPagesFrom(list, showAds),
     });
   },
 
@@ -1356,7 +1361,7 @@ Page({
       this.data.rowGap === rowGap &&
       this.data.nativeAdUnitId === nativeAdUnitId &&
       this.data.showFeedAds === showFeedAds;
-    if (layoutSame && this.data.feedBlocks && this.data.feedBlocks.length) {
+    if (layoutSame && this.data.feedPages && this.data.feedPages.length) {
       return;
     }
 
@@ -1371,12 +1376,9 @@ Page({
     };
     if (this.getList() && this.getList().length) {
       patch.previewRowCount = resolvePreviewRowCount();
-      patch.feedBlocks = buildFeedBlocks(
+      patch.feedPages = this.feedPagesFrom(
         this.getList(),
-        columnCount,
-        resolveHomeFeedAdEvery(columnCount),
         showFeedAds && !this.data.selectMode,
-        patch.previewRowCount,
       );
     }
     this.setData(patch);
@@ -1394,7 +1396,7 @@ Page({
       gateSame &&
       this._feedAdsOn === adsOn &&
       this._feedBlocksCols === this.data.columnCount &&
-      (!needBlocks || (this.data.feedBlocks && this.data.feedBlocks.length))
+      (!needBlocks || (this.data.feedPages && this.data.feedPages.length))
     ) {
       return;
     }
@@ -1405,7 +1407,7 @@ Page({
       nativeAdUnitId: unitId,
     };
     if (needBlocks) {
-      patch.feedBlocks = this.feedBlocksFrom(this.getList(), adsOn);
+      patch.feedPages = this.feedPagesFrom(this.getList(), adsOn);
     }
     this.setData(patch);
   },
@@ -1415,22 +1417,27 @@ Page({
       ? e.currentTarget.dataset.key
       : '';
     if (!key) return;
-    const feedBlocks = (this.data.feedBlocks || []).map((b) => {
-      if (!b) return b;
-      if (b.type === 'ad' && b.key === key) return { ...b, hidden: true };
-      if (b.type === 'wall-grid') {
-        return {
-          ...b,
-          packs: (b.packs || []).map((pack) =>
-            pack && (pack.key === key || pack._id === key)
-              ? { ...pack, hidden: true }
-              : pack,
-          ),
-        };
+    const pages = this.data.feedPages || [];
+    const patch = {};
+    for (let p = 0; p < pages.length; p += 1) {
+      const blocks = pages[p] || [];
+      for (let idx = 0; idx < blocks.length; idx += 1) {
+        const b = blocks[idx];
+        if (!b) continue;
+        if (b.type === 'ad' && b.key === key) {
+          patch[`feedPages[${p}][${idx}].hidden`] = true;
+        } else if (b.type === 'wall-grid') {
+          const packs = b.packs || [];
+          for (let k = 0; k < packs.length; k += 1) {
+            const pack = packs[k];
+            if (pack && (pack.key === key || pack._id === key)) {
+              patch[`feedPages[${p}][${idx}].packs[${k}].hidden`] = true;
+            }
+          }
+        }
       }
-      return b;
-    });
-    this.setData({ feedBlocks });
+    }
+    if (Object.keys(patch).length) this.setData(patch);
   },
 
   /** 氛围 GIF 换签后回填已渲染行的 overlay（冷启动用缓存；管理端换素材后再 force） */
@@ -1440,24 +1447,27 @@ Page({
     } catch (e) {
       return;
     }
-    const prev = this.data.feedBlocks || [];
-    if (!prev.length) return;
-    let changed = false;
-    const feedBlocks = prev.map((b) => {
-      if (!b || b.type !== 'row' || !b.pack || !b.pack.moodId) return b;
-      const pack = enrichPreviewRowPack(b.pack, this.data.previewRowCount || resolvePreviewRowCount());
-      if (
-        pack &&
-        pack.mood &&
-        pack.mood.overlay &&
-        (!b.pack.mood || b.pack.mood.overlay !== pack.mood.overlay)
-      ) {
-        changed = true;
-        return { ...b, pack };
+    const pages = this.data.feedPages || [];
+    if (!pages.length) return;
+    const rowN = this.data.previewRowCount || resolvePreviewRowCount();
+    const patch = {};
+    for (let p = 0; p < pages.length; p += 1) {
+      const blocks = pages[p] || [];
+      for (let idx = 0; idx < blocks.length; idx += 1) {
+        const b = blocks[idx];
+        if (!b || b.type !== 'row' || !b.pack || !b.pack.moodId) continue;
+        const pack = enrichPreviewRowPack(b.pack, rowN);
+        if (
+          pack &&
+          pack.mood &&
+          pack.mood.overlay &&
+          (!b.pack.mood || b.pack.mood.overlay !== pack.mood.overlay)
+        ) {
+          patch[`feedPages[${p}][${idx}].pack`] = pack;
+        }
       }
-      return b;
-    });
-    if (changed) this.setData({ feedBlocks });
+    }
+    if (Object.keys(patch).length) this.setData(patch);
   },
 
   filterCount(categoryId) {
@@ -1522,11 +1532,9 @@ Page({
     const safeList = (list || []).map(normalizePack);
     this._list = safeList;
     const showAds = shouldShowHomeFeedAds() && !this.data.selectMode;
-    const feedBlocks = this.feedBlocksFrom(safeList, showAds);
     // 不在每次列表更新里写 enable，避免误触 refresher-triggered 抖动
     const patch = {
       listCount: safeList.length,
-      feedBlocks,
       showFeedAds: shouldShowHomeFeedAds(),
       nativeAdUnitId: getNativeHomeFeedAdUnitId(),
       page,
@@ -1535,6 +1543,21 @@ Page({
       loading,
       loadingMore,
     };
+    const existingPages = this.data.feedPages;
+    if (
+      Array.isArray(appendItems) &&
+      appendItems.length > 0 &&
+      Array.isArray(existingPages) &&
+      existingPages.length > 0
+    ) {
+      const safeAppend = appendItems.map(normalizePack);
+      const nextBlocks = this.feedBlocksFrom(safeAppend, showAds);
+      if (nextBlocks.length) {
+        patch[`feedPages[${existingPages.length}]`] = nextBlocks;
+      }
+    } else {
+      patch.feedPages = this.feedPagesFrom(safeList, showAds);
+    }
     if (Object.prototype.hasOwnProperty.call(payload, 'enable')) {
       patch.enable = payload.enable;
     }
@@ -2383,7 +2406,7 @@ Page({
         batchMetaText: '已选 0 个合集',
         batchVariant: 'static',
         showFeedAds: showAds,
-        feedBlocks: this.feedBlocksFrom(this.getList(), showAds),
+        feedPages: this.feedPagesFrom(this.getList(), showAds),
       });
       return;
     }
@@ -2399,7 +2422,7 @@ Page({
       batchShowVariant: false,
       batchMetaText: '请选择同一类型的合集',
       batchVariant: 'static',
-      feedBlocks: this.feedBlocksFrom(this.getList(), false),
+      feedPages: this.feedPagesFrom(this.getList(), false),
     });
   },
 
@@ -2759,6 +2782,36 @@ Page({
   /**
    * 封面实测比例回写：只改对应项，不重排列，避免组件重挂导致封面空白。
    */
+  /** 局部回写单个合集字段到 feedPages，避免整表 setData */
+  patchPackInFeedPages(packId, updater, extraPatch = {}) {
+    const id = String(packId || '').trim();
+    const pages = this.data.feedPages || [];
+    const patch = { ...extraPatch };
+    let hit = false;
+    for (let p = 0; p < pages.length; p += 1) {
+      const blocks = pages[p] || [];
+      for (let idx = 0; idx < blocks.length; idx += 1) {
+        const b = blocks[idx];
+        if (!b) continue;
+        if (b.pack && b.pack._id === id) {
+          patch[`feedPages[${p}][${idx}].pack`] = updater(b.pack);
+          hit = true;
+        } else if (b.type === 'wall-grid' && Array.isArray(b.packs)) {
+          for (let k = 0; k < b.packs.length; k += 1) {
+            const pk = b.packs[k];
+            if (pk && pk._id === id) {
+              patch[`feedPages[${p}][${idx}].packs[${k}]`] = updater(pk);
+              hit = true;
+            }
+          }
+        }
+      }
+    }
+    if (hit || Object.keys(extraPatch).length) {
+      this.setData(patch);
+    }
+  },
+
   onCoverRatioChange(e) {
     const detail = (e && e.detail) || {};
     const packId = detail.packId;
@@ -2770,11 +2823,7 @@ Page({
 
     const list = (this.getList() || []).map(patchItem);
     this._list = list;
-    const showAds = shouldShowHomeFeedAds() && !this.data.selectMode;
-    this.setData({
-      listCount: list.length,
-      feedBlocks: this.feedBlocksFrom(list, showAds),
-    });
+    this.patchPackInFeedPages(packId, patchItem, { listCount: list.length });
 
     const cacheKey = listCacheKey(
       this.data.categoryId,
@@ -2817,11 +2866,7 @@ Page({
     };
     const list = (this.getList() || []).map(patchItem);
     this._list = list;
-    const showAds = shouldShowHomeFeedAds() && !this.data.selectMode;
-    this.setData({
-      listCount: list.length,
-      feedBlocks: this.feedBlocksFrom(list, showAds),
-    });
+    this.patchPackInFeedPages(id, patchItem, { listCount: list.length });
     const cacheKey = listCacheKey(
       this.data.categoryId,
       this.data.keyword,
@@ -2865,11 +2910,15 @@ Page({
     };
     const list = (this.getList() || []).map(patchItem);
     this._list = list;
-    const showAds = shouldShowHomeFeedAds() && !this.data.selectMode;
-    this.setData({
-      listCount: list.length,
-      feedBlocks: this.feedBlocksFrom(list, showAds),
-    });
+    const rowN = this.data.previewRowCount || resolvePreviewRowCount();
+    this.patchPackInFeedPages(
+      id,
+      (pk) => {
+        const next = patchItem(pk);
+        return isPreviewRowPack(next) ? enrichPreviewRowPack(next, rowN) : next;
+      },
+      { listCount: list.length },
+    );
     const cacheKey = listCacheKey(
       this.data.categoryId,
       this.data.keyword,

@@ -16,6 +16,7 @@ import {
 Component({
   options: {
     styleIsolation: 'shared',
+    pureDataPattern: /^_/,
   },
   properties: {
     packId: String,

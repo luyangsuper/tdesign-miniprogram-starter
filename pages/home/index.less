@@ -776,15 +776,16 @@
 
   &__pack-row-grid {
     position: relative;
-    display: grid;
-    /* 列数由 inline style + previewRowCount 控制 */
-    grid-template-columns: repeat(4, 1fr);
+    display: flex;
+    flex-direction: row;
+    flex-wrap: nowrap;
     gap: 12rpx;
   }
 
   &__pack-row-cell {
     position: relative;
-    width: 100%;
+    flex: 1;
+    min-width: 0;
     aspect-ratio: 1;
     border-radius: var(--pack-row-cell-radius, 14rpx);
     overflow: hidden;

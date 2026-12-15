@@ -93,8 +93,9 @@ Component({
       });
     },
 
-    onImageLoad() {
+    onImageLoad(e) {
       if (!this.data.ready) this.setData({ ready: true });
+      this.triggerEvent('load', (e && e.detail) || {});
     },
 
     async onImageError() {

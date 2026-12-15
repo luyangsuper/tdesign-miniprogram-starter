@@ -395,32 +395,36 @@ Page({
     }
     this.setTabBarHidden(!!this.data.festivalCropVisible);
     if (this._myShowDeferTimer) clearTimeout(this._myShowDeferTimer);
+    if (this._myCloudDeferTimer) clearTimeout(this._myCloudDeferTimer);
     this._myShowDeferTimer = setTimeout(() => {
       this._myShowDeferTimer = null;
       this.refreshIdentity();
       this.ensurePricingIcons();
       ensureFestivalModeForRole(!!resolveIsAdmin());
-      const now = Date.now();
-      const due = !this._myCloudAt || now - this._myCloudAt > 20 * 1000;
-      if (due) {
-        this._myCloudAt = now;
-        this.syncProfileFromCloud();
-        this.syncEntitlement();
-        this.refreshAdRewardStatus();
-        this.refreshNotifyStatus();
-        this.refreshFeedbackNotifyStatus();
-        this.refreshLotteryHint();
-        this.refreshCheckinEntry();
-        this.refreshAvatarFrame();
-        loadFestivalConfig({ silent: true }).then(() => {
-          ensureFestivalModeForRole(!!resolveIsAdmin());
-          this.syncThemeUi();
-          this.refreshFestivalDecor();
-        });
-      }
       this.maybeOpenCheckinPopup();
       this.maybeOpenPricingFromAvatar();
     }, 32);
+    // 非首屏云同步延后到切页动画（~280ms）结束后再发，避免抢占切页与首帧渲染
+    this._myCloudDeferTimer = setTimeout(() => {
+      this._myCloudDeferTimer = null;
+      const now = Date.now();
+      const due = !this._myCloudAt || now - this._myCloudAt > 20 * 1000;
+      if (!due) return;
+      this._myCloudAt = now;
+      this.syncProfileFromCloud();
+      this.syncEntitlement();
+      this.refreshAdRewardStatus();
+      this.refreshNotifyStatus();
+      this.refreshFeedbackNotifyStatus();
+      this.refreshLotteryHint();
+      this.refreshCheckinEntry();
+      this.refreshAvatarFrame();
+      loadFestivalConfig({ silent: true }).then(() => {
+        ensureFestivalModeForRole(!!resolveIsAdmin());
+        this.syncThemeUi();
+        this.refreshFestivalDecor();
+      });
+    }, 280);
   },
 
   /** 头像编辑页「去看看」会员/积分后带回 */
@@ -439,6 +443,10 @@ Page({
     if (this._myShowDeferTimer) {
       clearTimeout(this._myShowDeferTimer);
       this._myShowDeferTimer = null;
+    }
+    if (this._myCloudDeferTimer) {
+      clearTimeout(this._myCloudDeferTimer);
+      this._myCloudDeferTimer = null;
     }
   },
 
