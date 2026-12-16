@@ -1,9 +1,10 @@
-<view class="tfx" style="{{themeStyle}}">
+<view class="tfx {{isDark ? 'tfx--dark' : ''}}" style="{{themeStyle}};{{navBarStyle}}">
   <t-navbar
     title="文字表情"
     left-arrow
     fixed="{{true}}"
     placeholder="{{true}}"
+    custom-style="{{navBarStyle}}"
     bind:go-back="onBack"
   />
 

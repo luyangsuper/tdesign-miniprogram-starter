@@ -2,7 +2,8 @@ import { callFunction } from '~/utils/cloud';
 import { encodeGifski } from '~/utils/gifskiEncode';
 import { decodeGifToFrames } from './gifDecode';
 import { getTextFxAnimCost, getTextFxStaticCost } from '~/utils/textFxCosts';
-import { applyThemeToPage, getThemeStyle } from '~/utils/theme';
+import { getCustomNavMetrics } from '~/utils/systemInfo';
+import { applyThemeToPage, getThemeStyle, isDarkMode } from '~/utils/theme';
 import {
   DEFAULT_TEXT_FX_CONFIG,
   TEXT_FX_BG_EFFECTS,
@@ -35,6 +36,8 @@ const ALIGN_OPTIONS = [
 Page({
   data: {
     themeStyle: '',
+    navBarStyle: '',
+    isDark: false,
     config: { ...DEFAULT_TEXT_FX_CONFIG },
     effects: TEXT_FX_EFFECTS,
     bgEffects: TEXT_FX_BG_EFFECTS,
@@ -87,8 +90,11 @@ Page({
 
     const staticCost = getTextFxStaticCost();
     const animCost = getTextFxAnimCost();
+    const { navBarStyle } = getCustomNavMetrics();
     this.setData({
       themeStyle: getThemeStyle(),
+      navBarStyle: navBarStyle || '',
+      isDark: isDarkMode(),
       config: nextConfig,
       staticCost,
       animCost,
@@ -103,9 +109,12 @@ Page({
   },
 
   onShow() {
+    applyThemeToPage(this);
     const staticCost = getTextFxStaticCost();
     const animCost = getTextFxAnimCost();
     this.setData({
+      themeStyle: getThemeStyle(),
+      isDark: isDarkMode(),
       staticCost,
       animCost,
       staticAdCount: getTextFxAdCount(staticCost),

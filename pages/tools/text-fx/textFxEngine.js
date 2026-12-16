@@ -254,8 +254,27 @@ function buildFontString(config) {
   return `700 ${size}px ${getFontStack(config.fontId)}`;
 }
 
-function buildFillStyle(ctx, config, width, height, hueShiftDeg = 0) {
-  if (config.fillMode === 'solid' && hueShiftDeg === 0) {
+function hslToRgbString(h, s, l) {
+  const hh = ((h % 360) + 360) % 360;
+  const ss = s / 100;
+  const ll = l / 100;
+  const c = (1 - Math.abs(2 * ll - 1)) * ss;
+  const x = c * (1 - Math.abs(((hh / 60) % 2) - 1));
+  const m = ll - c / 2;
+  let r = 0;
+  let g = 0;
+  let b = 0;
+  if (hh < 60) { r = c; g = x; }
+  else if (hh < 120) { r = x; g = c; }
+  else if (hh < 180) { g = c; b = x; }
+  else if (hh < 240) { g = x; b = c; }
+  else if (hh < 300) { r = x; b = c; }
+  else { r = c; b = x; }
+  return `rgb(${Math.round((r + m) * 255)},${Math.round((g + m) * 255)},${Math.round((b + m) * 255)})`;
+}
+
+function buildFillStyle(ctx, config, width, height, hueShiftDeg = 0, forceRainbow = false) {
+  if (config.fillMode === 'solid' && !forceRainbow) {
     return config.color;
   }
   const rad = ((config.gradientAngle || 135) * Math.PI) / 180;
@@ -266,11 +285,11 @@ function buildFillStyle(ctx, config, width, height, hueShiftDeg = 0) {
   const dy = Math.sin(rad) * halfLen;
   const grad = ctx.createLinearGradient(cx - dx, cy - dy, cx + dx, cy + dy);
 
-  if (hueShiftDeg !== 0) {
+  if (forceRainbow) {
     for (let i = 0; i <= 4; i += 1) {
       const stop = i / 4;
-      const hue = Math.round((hueShiftDeg + stop * 300) % 360);
-      grad.addColorStop(stop, `hsl(${hue}, 92%, 62%)`);
+      const hue = (hueShiftDeg + stop * 300) % 360;
+      grad.addColorStop(stop, hslToRgbString(hue, 92, 62));
     }
     return grad;
   }
@@ -979,8 +998,9 @@ export function renderTextFxFrame(ctx, config, state = {}) {
 
   ctx.font = buildFontString(config);
   const { items, totalCount } = layoutMixedItems(ctx, config, width, height, inlineImages, elapsedMs);
-  const hueShift = effect === 'rainbow-flow' ? t * 360 : 0;
-  const fillStyle = buildFillStyle(ctx, config, width, height, hueShift);
+  const isRainbow = effect === 'rainbow-flow';
+  const hueShift = isRainbow ? t * 360 : 0;
+  const fillStyle = buildFillStyle(ctx, config, width, height, hueShift, isRainbow);
 
   for (let i = 0; i < items.length; i += 1) {
     const item = items[i];

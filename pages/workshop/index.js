@@ -23,7 +23,7 @@ const BASE_TOOLS = [
     desc: '输入文字生成动态表情，支持 GIF/PNG',
     tag: 'NEW',
     tagTheme: 'primary',
-    icon: 'edit',
+    icon: 'zap',
     color: '#ff4d6d',
     bg: 'rgba(255,77,109,0.12)',
     url: '/pages/tools/text-fx/index',
