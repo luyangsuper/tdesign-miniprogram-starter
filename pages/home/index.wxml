@@ -70,6 +70,7 @@
       <t-search
         t-class="home__search-input"
         value="{{keyword}}"
+        maxlength="{{24}}"
         shape="round"
         placeholder="搜索标题 / 表情含义 / 分类"
         clearable
@@ -282,6 +283,52 @@
                       transparent
                     />
                   </view>
+                </view>
+              </view>
+            </view>
+
+            <!-- 搜索命中时弹出「文字表情」即时预览卡片 -->
+            <view
+              wx:if="{{!selectMode && keyword}}"
+              class="home__textfx-card"
+              style="margin-bottom: {{rowGap}}px;"
+              bindtap="goTextFxFromSearch"
+            >
+              <view class="home__textfx-head">
+                <view class="home__textfx-title-row">
+                  <text class="home__textfx-badge">文字表情</text>
+                  <text class="home__textfx-title">一键生成「{{keyword}}」动态表情</text>
+                </view>
+                <text class="home__textfx-cta">去制作 ›</text>
+              </view>
+              <view class="home__textfx-previews">
+                <view
+                  class="home__textfx-chip home__textfx-chip--bounce"
+                  data-effect="spring-bounce"
+                  catchtap="goTextFxFromSearch"
+                >
+                  <text class="home__textfx-chip-text">{{keyword}}</text>
+                </view>
+                <view
+                  class="home__textfx-chip home__textfx-chip--wave"
+                  data-effect="kinetic-wave"
+                  catchtap="goTextFxFromSearch"
+                >
+                  <text class="home__textfx-chip-text">{{keyword}}</text>
+                </view>
+                <view
+                  class="home__textfx-chip home__textfx-chip--glitch"
+                  data-effect="glitch-rgb"
+                  catchtap="goTextFxFromSearch"
+                >
+                  <text class="home__textfx-chip-text">{{keyword}}</text>
+                </view>
+                <view
+                  class="home__textfx-chip home__textfx-chip--rainbow"
+                  data-effect="rainbow-flow"
+                  catchtap="goTextFxFromSearch"
+                >
+                  <text class="home__textfx-chip-text">{{keyword}}</text>
                 </view>
               </view>
             </view>

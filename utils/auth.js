@@ -4,6 +4,7 @@ import { applyDownloadCostsFromSettings } from '~/utils/pricing';
 import { applyPackIntroDealFromSettings } from '~/utils/packIntroPricing';
 import { applyBeadCostsFromSettings } from '~/utils/beadCosts';
 import { applyImageToolCostsFromSettings } from '~/utils/imageToolCosts';
+import { applyTextFxCostsFromSettings } from '~/utils/textFxCosts';
 
 const OPENID_KEY = 'openid';
 const USER_KEY = 'user_profile';
@@ -129,5 +130,6 @@ export function applyLoginResult(res = {}) {
   applyPackIntroDealFromSettings(res.packIntroDeal || res || {});
   applyBeadCostsFromSettings(res || {});
   applyImageToolCostsFromSettings(res || {});
+  applyTextFxCostsFromSettings(res || {});
   return profile;
 }

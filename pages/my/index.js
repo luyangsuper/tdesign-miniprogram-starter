@@ -22,6 +22,7 @@ import {
 } from '~/utils/pricing';
 import { applyBeadCostsFromSettings } from '~/utils/beadCosts';
 import { applyImageToolCostsFromSettings } from '~/utils/imageToolCosts';
+import { applyTextFxCostsFromSettings } from '~/utils/textFxCosts';
 import { buyPlan, buyAvatarFrame, recoverMyPendingOrders } from '~/utils/virtualPay';
 import {
   createAndCopyCode,
@@ -2143,6 +2144,7 @@ Page({
       applyDownloadCostsFromSettings(res || {});
       applyBeadCostsFromSettings(res || {});
       applyImageToolCostsFromSettings(res || {});
+      applyTextFxCostsFromSettings(res || {});
       if (res.entitlement) {
         setCachedEntitlement(res.entitlement);
         this.refreshIdentity();

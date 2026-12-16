@@ -1793,3 +1793,138 @@
     transform: translateY(-8rpx);
   }
 }
+
+.home__textfx-card {
+  padding: 20rpx 24rpx;
+  border-radius: 24rpx;
+  background: var(--td-bg-color-container, #ffffff);
+  box-shadow: 0 4rpx 16rpx rgba(0, 0, 0, 0.04);
+}
+
+.home__textfx-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 16rpx;
+}
+
+.home__textfx-title-row {
+  display: flex;
+  align-items: center;
+  gap: 10rpx;
+  min-width: 0;
+  flex: 1;
+}
+
+.home__textfx-badge {
+  flex-shrink: 0;
+  padding: 4rpx 10rpx;
+  border-radius: 8rpx;
+  background: rgba(255, 77, 109, 0.12);
+  color: #ff4d6d;
+  font-size: 20rpx;
+  font-weight: 700;
+}
+
+.home__textfx-title {
+  font-size: 26rpx;
+  font-weight: 600;
+  color: var(--td-text-color-primary, #1f2329);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.home__textfx-cta {
+  flex-shrink: 0;
+  font-size: 24rpx;
+  color: var(--td-brand-color, #07c160);
+  font-weight: 600;
+}
+
+.home__textfx-previews {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14rpx;
+}
+
+.home__textfx-chip {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 22rpx 14rpx;
+  border-radius: 16rpx;
+  background: var(--td-bg-color-secondarycontainer, #f5f7fa);
+  overflow: hidden;
+}
+
+.home__textfx-chip-text {
+  max-width: 100%;
+  font-size: 28rpx;
+  font-weight: 800;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.home__textfx-chip--bounce .home__textfx-chip-text {
+  color: #ff4d6d;
+  animation: tfx-bounce 1.4s ease-in-out infinite;
+}
+
+.home__textfx-chip--wave .home__textfx-chip-text {
+  color: #3a86ff;
+  animation: tfx-wave 1.6s ease-in-out infinite;
+}
+
+.home__textfx-chip--glitch {
+  background: #141824;
+}
+
+.home__textfx-chip--glitch .home__textfx-chip-text {
+  color: #00f5d4;
+  text-shadow: -3rpx 0 #ff2d6e, 3rpx 0 #00bbf9;
+  animation: tfx-glitch 1.6s steps(2, end) infinite;
+}
+
+.home__textfx-chip--rainbow {
+  background: linear-gradient(135deg, rgba(255, 77, 109, 0.12), rgba(58, 134, 255, 0.14));
+}
+
+.home__textfx-chip--rainbow .home__textfx-chip-text {
+  background: linear-gradient(90deg, #ff4d6d, #ffb703, #06d6a0, #3a86ff, #8338ec);
+  -webkit-background-clip: text;
+  color: transparent;
+  animation: tfx-wave 1.8s ease-in-out infinite;
+}
+
+@keyframes tfx-bounce {
+  0%, 100% {
+    transform: translateY(0) scale(1);
+  }
+  50% {
+    transform: translateY(-6rpx) scale(1.06, 0.94);
+  }
+}
+
+@keyframes tfx-wave {
+  0%, 100% {
+    transform: translateY(0) rotate(-1.5deg);
+  }
+  50% {
+    transform: translateY(-5rpx) rotate(1.5deg);
+  }
+}
+
+@keyframes tfx-glitch {
+  0%, 85%, 100% {
+    transform: translateX(0);
+  }
+  90% {
+    transform: translateX(-3rpx);
+  }
+  95% {
+    transform: translateX(3rpx);
+  }
+}

@@ -9,13 +9,24 @@ const STORAGE_KEY = 'whats_new_seen_version';
  * 与 package.json version 对齐；发版必改。
  * 未在 RELEASES 里登记的版本不会出红点。
  */
-export const APP_VERSION = '3.9.0';
+export const APP_VERSION = '3.10.0';
 
 /**
  * @typedef {{ version: string, title?: string, items: string[] }} WhatsNewRelease
  * @type {WhatsNewRelease[]}
  */
 export const RELEASES = [
+  {
+    version: '3.10.0',
+    title: '更新说明',
+    items: [
+      '趣味工坊重磅上线「文字表情」制作工具：支持 9 种动态文字特效与快捷表情预设',
+      '新增 6 种可叠加背景氛围（双侧礼炮、彩纸飘落、派对星芒、烟花绽放、浪漫飘雪、梦幻泡泡），支持调节密度、尺寸与透明度',
+      '首页搜索智能联动：输入关键词即可实时预览 4 种文字表情，点击直达编辑导出',
+      '支持导出透明底 PNG 静图与高画质 GIF 动图，一键保存相册；支持积分或看激励广告免费解锁',
+      'VIP 会员专享图文混排：支持在文字中插入自定义图片一起生成动态表情',
+    ],
+  },
   {
     version: '3.9.0',
     title: '更新说明',

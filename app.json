@@ -42,6 +42,7 @@
       "name": "tools",
       "pages": [
         "bead/index",
+        "text-fx/index",
         "answerbook/index",
         "image/index",
         "image/compress/index",

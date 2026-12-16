@@ -33,6 +33,8 @@ const DEFAULTS = {
   costBeadAdvanced: 1,
   /** ???? ? ???????????????*/
   costImageExport: 2,
+  costTextFxStatic: 2,
+  costTextFxAnim: 4,
   /** ???????????????????*/
   costAvatarCreate: 2,
   /** ?????????? lib_sources.costs ????? */
@@ -155,6 +157,14 @@ function normalizeSettings(raw = {}) {
     costImageExport: clampDownloadCost(
       raw.costImageExport,
       DEFAULTS.costImageExport,
+    ),
+    costTextFxStatic: clampDownloadCost(
+      raw.costTextFxStatic,
+      DEFAULTS.costTextFxStatic,
+    ),
+    costTextFxAnim: clampDownloadCost(
+      raw.costTextFxAnim,
+      DEFAULTS.costTextFxAnim,
     ),
     costAvatarCreate: clampDownloadCost(
       raw.costAvatarCreate,
@@ -283,6 +293,14 @@ async function savePointsSettings(db, patch, meta = {}) {
       patch.costImageExport !== undefined && patch.costImageExport !== null
         ? patch.costImageExport
         : prev.costImageExport,
+    costTextFxStatic:
+      patch.costTextFxStatic !== undefined && patch.costTextFxStatic !== null
+        ? patch.costTextFxStatic
+        : prev.costTextFxStatic,
+    costTextFxAnim:
+      patch.costTextFxAnim !== undefined && patch.costTextFxAnim !== null
+        ? patch.costTextFxAnim
+        : prev.costTextFxAnim,
     costAvatarCreate:
       patch.costAvatarCreate !== undefined && patch.costAvatarCreate !== null
         ? patch.costAvatarCreate

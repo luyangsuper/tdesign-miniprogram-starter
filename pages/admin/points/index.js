@@ -31,6 +31,7 @@ import {
   IMAGE_EXPORT_COST,
   getImageExportCost,
 } from '~/utils/imageToolCosts';
+import { applyTextFxCostsFromSettings } from '~/utils/textFxCosts';
 import {
   DAILY_CLEAR_BONUS,
   DAILY_MAX_CLEARS,
@@ -347,6 +348,7 @@ Page({
       applyLibraryAdSaveFromSettings(data);
       applyBeadCostsFromSettings(data);
       applyImageToolCostsFromSettings(data);
+      applyTextFxCostsFromSettings(data);
     } catch (e) {
       wx.showToast({ title: (e && e.message) || '加载失败', icon: 'none' });
     } finally {
@@ -948,6 +950,7 @@ Page({
       applyPackIntroDealFromSettings(data);
       applyBeadCostsFromSettings(data);
       applyImageToolCostsFromSettings(data);
+      applyTextFxCostsFromSettings(data);
       this.setData({
         welcomeGiftPoints: String(data.welcomeGiftPoints ?? welcomeGiftPoints),
         checkinPoints: String(data.checkinPoints ?? checkinPoints),

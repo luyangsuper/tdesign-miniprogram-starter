@@ -28,6 +28,7 @@ import {
 import { resolvePackSaveCost } from '~/utils/packIntroPricing';
 import { applyBeadCostsFromSettings } from '~/utils/beadCosts';
 import { applyImageToolCostsFromSettings } from '~/utils/imageToolCosts';
+import { applyTextFxCostsFromSettings } from '~/utils/textFxCosts';
 import {
   formatItemCount,
   isEmojiType,
@@ -712,6 +713,7 @@ Page({
       applyDownloadCostsFromSettings(res || {});
       applyBeadCostsFromSettings(res || {});
       applyImageToolCostsFromSettings(res || {});
+      applyTextFxCostsFromSettings(res || {});
       if (res.entitlement) {
         setCachedEntitlement(res.entitlement);
       }

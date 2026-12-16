@@ -18,6 +18,17 @@ import { warmSubpackages } from '~/utils/navPrefetch';
 
 const BASE_TOOLS = [
   {
+    id: 'text-fx',
+    title: '文字表情',
+    desc: '输入文字生成动态表情，支持 GIF/PNG',
+    tag: 'NEW',
+    tagTheme: 'primary',
+    icon: 'edit',
+    color: '#ff4d6d',
+    bg: 'rgba(255,77,109,0.12)',
+    url: '/pages/tools/text-fx/index',
+  },
+  {
     id: 'bead',
     title: '拼豆图纸',
     desc: '图片转色号图纸，照着拼',

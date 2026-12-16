@@ -1,0 +1,289 @@
+<view class="tfx" style="{{themeStyle}}">
+  <t-navbar
+    title="文字表情"
+    left-arrow
+    fixed="{{true}}"
+    placeholder="{{true}}"
+    bind:go-back="onBack"
+  />
+
+  <!-- 预览舞台 -->
+  <view class="tfx__stage">
+    <view class="tfx__stage-head">
+      <view class="tfx__bg-tabs">
+        <view
+          wx:for="{{bgModes}}"
+          wx:key="id"
+          class="tfx__bg-tab {{previewBg === item.id ? 'is-active' : ''}}"
+          data-bg="{{item.id}}"
+          bindtap="onSelectBg"
+        >{{item.label}}</view>
+      </view>
+      <view class="tfx__play-btn" bindtap="onTogglePlay">
+        {{playing ? '暂停' : '播放'}}
+      </view>
+    </view>
+
+    <view class="tfx__canvas-wrap">
+      <view
+        class="tfx__canvas-box tfx__canvas-box--{{previewBg}}"
+        style="width: {{previewBoxW}}px; height: {{previewBoxH}}px;"
+      >
+        <canvas
+          type="2d"
+          id="textFxCanvas"
+          class="tfx__canvas"
+          bindtouchmove="onCanvasTouchMove"
+          bindtouchend="onCanvasTouchEnd"
+          bindtouchcancel="onCanvasTouchEnd"
+        />
+      </view>
+      <view class="tfx__canvas-meta">
+        {{config.canvasWidth}}×{{config.canvasHeight}} · {{activeEffectLabel}}
+      </view>
+    </view>
+  </view>
+
+  <!-- 参数控制滚动区 -->
+  <scroll-view class="tfx__panel" scroll-y enhanced show-scrollbar="{{false}}">
+    <!-- 预设 -->
+    <view class="tfx__section">
+      <view class="tfx__label">快捷预设</view>
+      <scroll-view class="tfx__hscroll" scroll-x enhanced show-scrollbar="{{false}}">
+        <view class="tfx__chips-row">
+          <view
+            wx:for="{{presets}}"
+            wx:key="id"
+            class="tfx__chip"
+            data-id="{{item.id}}"
+            bindtap="onApplyPreset"
+          >{{item.label}}</view>
+        </view>
+      </scroll-view>
+    </view>
+
+    <!-- 文字与图文混排 -->
+    <view class="tfx__section">
+      <view class="tfx__row-between">
+        <view class="tfx__label">文字 / Emoji / 插图</view>
+        <view class="tfx__vip-btn" bindtap="onInsertImage">
+          <text class="tfx__vip-badge">VIP</text>
+          <text>插入图片</text>
+        </view>
+      </view>
+
+      <textarea
+        class="tfx__textarea"
+        value="{{config.text}}"
+        maxlength="30"
+        auto-height
+        placeholder="输入表情文字..."
+        bindinput="onTextInput"
+      />
+
+      <view class="tfx__emoji-row">
+        <view
+          wx:for="{{quickEmojis}}"
+          wx:key="*this"
+          class="tfx__emoji-btn"
+          data-emoji="{{item}}"
+          bindtap="onInsertEmoji"
+        >{{item}}</view>
+      </view>
+
+      <view wx:if="{{inlineImages.length}}" class="tfx__inline-list">
+        <view
+          wx:for="{{inlineImages}}"
+          wx:key="id"
+          class="tfx__inline-item"
+        >
+          <image class="tfx__inline-thumb" src="{{item.path}}" mode="aspectFit" />
+          <text class="tfx__inline-token" data-token="[图{{item.id}}]" bindtap="onInsertToken">[图{{item.id}}]</text>
+          <text class="tfx__inline-del" data-id="{{item.id}}" bindtap="onRemoveInlineImage">✕</text>
+        </view>
+      </view>
+    </view>
+
+    <!-- 特效选择 -->
+    <view class="tfx__section">
+      <view class="tfx__label">文字特效</view>
+      <view class="tfx__grid-3">
+        <view
+          wx:for="{{effects}}"
+          wx:key="id"
+          class="tfx__chip tfx__chip--block {{config.effectId === item.id ? 'is-active' : ''}}"
+          data-id="{{item.id}}"
+          bindtap="onSelectEffect"
+        >
+          <text class="tfx__chip-icon">{{item.icon}}</text>
+          <text>{{item.label}}</text>
+        </view>
+      </view>
+
+      <view class="tfx__row-divider">
+        <view class="tfx__label">背景氛围（可叠加）</view>
+        <view class="tfx__grid-3">
+          <view
+            wx:for="{{bgEffects}}"
+            wx:key="id"
+            class="tfx__chip tfx__chip--block {{config.bgEffectId === item.id ? 'is-active' : ''}}"
+            data-id="{{item.id}}"
+            bindtap="onSelectBgEffect"
+          >
+            <text class="tfx__chip-icon">{{item.icon}}</text>
+            <text>{{item.label}}</text>
+          </view>
+        </view>
+
+        <view wx:if="{{config.bgEffectId !== 'none'}}" class="tfx__bg-params">
+          <view class="tfx__row-between" style="margin-top: 16rpx;">
+            <text class="tfx__sub-label">氛围密度</text>
+            <text class="tfx__value">{{bgDensityPct}}%</text>
+          </view>
+          <slider
+            value="{{bgDensityPct}}"
+            min="{{40}}"
+            max="{{200}}"
+            step="{{10}}"
+            activeColor="#07c160"
+            block-size="18"
+            bindchange="onBgDensityChange"
+          />
+          <view class="tfx__row-between" style="margin-top: 8rpx;">
+            <text class="tfx__sub-label">氛围尺寸/幅度</text>
+            <text class="tfx__value">{{bgIntensityPct}}%</text>
+          </view>
+          <slider
+            value="{{bgIntensityPct}}"
+            min="{{40}}"
+            max="{{200}}"
+            step="{{10}}"
+            activeColor="#07c160"
+            block-size="18"
+            bindchange="onBgIntensityChange"
+          />
+          <view class="tfx__row-between" style="margin-top: 8rpx;">
+            <text class="tfx__sub-label">氛围透明度</text>
+            <text class="tfx__value">{{bgOpacityPct}}%</text>
+          </view>
+          <slider
+            value="{{bgOpacityPct}}"
+            min="{{20}}"
+            max="{{100}}"
+            step="{{5}}"
+            activeColor="#07c160"
+            block-size="18"
+            bindchange="onBgOpacityChange"
+          />
+        </view>
+      </view>
+    </view>
+
+    <!-- 排版与样式 -->
+    <view class="tfx__section">
+      <view class="tfx__row-between">
+        <text class="tfx__label">字号</text>
+        <text class="tfx__value">{{config.fontSize}}px</text>
+      </view>
+      <slider
+        class="tfx__slider"
+        value="{{config.fontSize}}"
+        min="{{24}}"
+        max="{{480}}"
+        step="{{4}}"
+        activeColor="#07c160"
+        block-size="20"
+        bindchange="onFontSizeChange"
+      />
+
+      <view class="tfx__row-between tfx__row-divider">
+        <text class="tfx__label">文字主色</text>
+        <view class="tfx__swatches">
+          <view
+            wx:for="{{colorSwatches}}"
+            wx:key="*this"
+            class="tfx__swatch {{config.color === item ? 'is-active' : ''}}"
+            style="background: {{item}};"
+            data-color="{{item}}"
+            bindtap="onSelectColor"
+          />
+        </view>
+      </view>
+
+      <view class="tfx__row-between tfx__row-divider">
+        <text class="tfx__label">对齐方式</text>
+        <view class="tfx__seg">
+          <view
+            wx:for="{{alignOptions}}"
+            wx:key="id"
+            class="tfx__seg-item {{config.align === item.id ? 'is-active' : ''}}"
+            data-align="{{item.id}}"
+            bindtap="onSelectAlign"
+          >{{item.label}}</view>
+        </view>
+      </view>
+
+      <view class="tfx__row-between tfx__row-divider">
+        <text class="tfx__label">文字描边</text>
+        <t-switch value="{{config.strokeEnabled}}" bind:change="onToggleStroke" />
+      </view>
+      <view wx:if="{{config.strokeEnabled}}" class="tfx__row-between" style="margin-top: 14rpx;">
+        <text class="tfx__sub-label">描边颜色</text>
+        <view class="tfx__swatches">
+          <view
+            wx:for="{{strokeSwatches}}"
+            wx:key="*this"
+            class="tfx__swatch {{config.strokeColor === item ? 'is-active' : ''}}"
+            style="background: {{item}};"
+            data-color="{{item}}"
+            bindtap="onSelectStrokeColor"
+          />
+        </view>
+      </view>
+
+      <view class="tfx__row-between tfx__row-divider">
+        <text class="tfx__label">发光阴影</text>
+        <t-switch value="{{config.shadowEnabled}}" bind:change="onToggleShadow" />
+      </view>
+      <view wx:if="{{config.shadowEnabled}}" class="tfx__row-between" style="margin-top: 14rpx;">
+        <text class="tfx__sub-label">阴影颜色</text>
+        <view class="tfx__swatches">
+          <view
+            wx:for="{{shadowSwatches}}"
+            wx:key="*this"
+            class="tfx__swatch {{config.shadowColor === item ? 'is-active' : ''}}"
+            style="background: {{item}};"
+            data-color="{{item}}"
+            bindtap="onSelectShadowColor"
+          />
+        </view>
+      </view>
+
+      <view class="tfx__row-divider">
+        <view class="tfx__label">画布尺寸</view>
+        <view class="tfx__grid-2">
+          <view
+            wx:for="{{sizePresets}}"
+            wx:key="id"
+            class="tfx__chip tfx__chip--block {{config.canvasWidth === item.width && config.canvasHeight === item.height ? 'is-active' : ''}}"
+            data-w="{{item.width}}"
+            data-h="{{item.height}}"
+            bindtap="onSelectSize"
+          >{{item.label}}</view>
+        </view>
+      </view>
+    </view>
+  </scroll-view>
+
+  <!-- 底部固定导出栏 -->
+  <view class="tfx__footer">
+    <view class="tfx__export-btn tfx__export-btn--static" bindtap="onExportStatic">
+      <text class="tfx__export-title">导出静态图 (PNG/GIF)</text>
+      <text class="tfx__export-cost">{{staticCost}} 积分或看 {{staticAdCount}} 条广告</text>
+    </view>
+    <view class="tfx__export-btn tfx__export-btn--anim" bindtap="onExportAnim">
+      <text class="tfx__export-title">导出动态图 (GIF)</text>
+      <text class="tfx__export-cost">{{animCost}} 积分或看 {{animAdCount}} 条广告</text>
+    </view>
+  </view>
+</view>

@@ -29,6 +29,8 @@ const DEFAULTS = {
   costBeadAdvanced: 1,
   /** 趣味工坊 · 图片工具箱：导出解锁积分消耗 */
   costImageExport: 2,
+  costTextFxStatic: 2,
+  costTextFxAnim: 4,
   /** 素材库默认单价（可被 lib_sources.costs 按源覆盖） */
   costLibraryAnim: 4,
   costLibraryStatic: 2,
@@ -129,6 +131,14 @@ function normalizeSettings(raw = {}) {
     costImageExport: clampDownloadCost(
       raw.costImageExport,
       DEFAULTS.costImageExport,
+    ),
+    costTextFxStatic: clampDownloadCost(
+      raw.costTextFxStatic,
+      DEFAULTS.costTextFxStatic,
+    ),
+    costTextFxAnim: clampDownloadCost(
+      raw.costTextFxAnim,
+      DEFAULTS.costTextFxAnim,
     ),
     costLibraryAnim: clampDownloadCost(
       raw.costLibraryAnim,
@@ -243,6 +253,14 @@ async function savePointsSettings(db, patch, meta = {}) {
       patch.costImageExport !== undefined && patch.costImageExport !== null
         ? patch.costImageExport
         : prev.costImageExport,
+    costTextFxStatic:
+      patch.costTextFxStatic !== undefined && patch.costTextFxStatic !== null
+        ? patch.costTextFxStatic
+        : prev.costTextFxStatic,
+    costTextFxAnim:
+      patch.costTextFxAnim !== undefined && patch.costTextFxAnim !== null
+        ? patch.costTextFxAnim
+        : prev.costTextFxAnim,
     costLibraryAnim:
       patch.costLibraryAnim !== undefined && patch.costLibraryAnim !== null
         ? patch.costLibraryAnim

@@ -74,6 +74,7 @@ import {
 } from '~/utils/pricing';
 import { applyBeadCostsFromSettings } from '~/utils/beadCosts';
 import { applyImageToolCostsFromSettings } from '~/utils/imageToolCosts';
+import { applyTextFxCostsFromSettings } from '~/utils/textFxCosts';
 import { getCustomNavMetrics, getWindowInfoSafe } from '~/utils/systemInfo';
 import { resolvePreviewRowCount } from '~/utils/previewRowCount';
 import {
@@ -585,6 +586,7 @@ Page({
       applyDownloadCostsFromSettings(res || {});
       applyBeadCostsFromSettings(res || {});
       applyImageToolCostsFromSettings(res || {});
+      applyTextFxCostsFromSettings(res || {});
       // 权益（VIP）或间隔变化后重建分段，避免留下空广告位/段界空白
       this.refreshFeedAdGate();
       applyPendingPointGifts(res && res.pendingPointGifts);
@@ -1885,6 +1887,22 @@ Page({
       fail: () => {
         wx.showToast({ title: '打不开该素材', icon: 'none' });
       },
+    });
+  },
+
+  goTextFxFromSearch(e) {
+    const kw = String(this.data.keyword || '').trim();
+    const effect =
+      (e && e.currentTarget && e.currentTarget.dataset && e.currentTarget.dataset.effect) ||
+      'spring-bounce';
+    const query = [
+      kw ? `text=${encodeURIComponent(kw)}` : '',
+      `effect=${encodeURIComponent(effect)}`,
+    ]
+      .filter(Boolean)
+      .join('&');
+    wx.navigateTo({
+      url: `/pages/tools/text-fx/index?${query}`,
     });
   },
 

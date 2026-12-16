@@ -591,6 +591,16 @@ exports.main = async (event = {}) => {
           reason: 'avatar_create',
           title: '设置头像',
         },
+        textFxStatic: {
+          cost: settings.costTextFxStatic,
+          reason: 'text_fx_static',
+          title: '文字表情静图导出',
+        },
+        textFxAnim: {
+          cost: settings.costTextFxAnim,
+          reason: 'text_fx_anim',
+          title: '文字表情动图导出',
+        },
       };
       const conf = FEATURES[feature];
       if (!conf) {

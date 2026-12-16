@@ -29,6 +29,9 @@ const DEFAULTS = {
   costBeadAdvanced: 1,
   /** 趣味工坊 · 图片工具箱：导出解锁积分消�?*/
   costImageExport: 2,
+  /** 文字表情静态图（PNG / 静态 GIF）与动态图（GIF）导出积分 */
+  costTextFxStatic: 2,
+  costTextFxAnim: 4,
   /** 「我的」像素头像创作：导出并设为头�?*/
   costAvatarCreate: 2,
 };
@@ -128,6 +131,14 @@ function normalizeSettings(raw = {}) {
     costImageExport: clampDownloadCost(
       raw.costImageExport,
       DEFAULTS.costImageExport,
+    ),
+    costTextFxStatic: clampDownloadCost(
+      raw.costTextFxStatic,
+      DEFAULTS.costTextFxStatic,
+    ),
+    costTextFxAnim: clampDownloadCost(
+      raw.costTextFxAnim,
+      DEFAULTS.costTextFxAnim,
     ),
     costAvatarCreate: clampDownloadCost(
       raw.costAvatarCreate,
@@ -236,6 +247,14 @@ async function savePointsSettings(db, patch, meta = {}) {
       patch.costImageExport !== undefined && patch.costImageExport !== null
         ? patch.costImageExport
         : prev.costImageExport,
+    costTextFxStatic:
+      patch.costTextFxStatic !== undefined && patch.costTextFxStatic !== null
+        ? patch.costTextFxStatic
+        : prev.costTextFxStatic,
+    costTextFxAnim:
+      patch.costTextFxAnim !== undefined && patch.costTextFxAnim !== null
+        ? patch.costTextFxAnim
+        : prev.costTextFxAnim,
     costAvatarCreate:
       patch.costAvatarCreate !== undefined && patch.costAvatarCreate !== null
         ? patch.costAvatarCreate
