@@ -13,6 +13,7 @@
     "fun-empty": "/components/fun-empty/index",
     "t-empty": "tdesign-miniprogram/empty/empty",
     "smart-image": "/components/smart-image/index",
-    "kubai-icon": "/components/kubai-icon/index"
+    "kubai-icon": "/components/kubai-icon/index",
+    "save-progress-hud": "/components/save-progress-hud/index"
   }
 }

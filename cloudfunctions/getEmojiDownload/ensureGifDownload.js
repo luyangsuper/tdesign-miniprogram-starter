@@ -53,17 +53,32 @@ async function readCacheDoc(db, sourceFileID) {
 async function writeCacheDoc(db, sourceFileID, gifFileID) {
   const id = cacheDocId(sourceFileID);
   memCache.set(id, { gifFileID, expireAt: Date.now() + MEM_TTL_MS });
+  const payload = {
+    sourceFileID,
+    gifFileID,
+    updatedAt: db.serverDate(),
+  };
   try {
     await db
       .collection(CACHE_COLLECTION)
       .doc(id)
-      .set({
-        sourceFileID,
-        gifFileID,
-        updatedAt: db.serverDate(),
-      });
+      .set({ data: payload });
   } catch (e) {
-    console.warn('[ensureGifDownload] cache write', e.message || e);
+    const msg = String((e && (e.errMsg || e.message)) || e || '');
+    if (/COLLECTION_NOT_EXIST|collection not exists|Db or Table not exist/i.test(msg)) {
+      try {
+        await db.createCollection(CACHE_COLLECTION);
+        await db
+          .collection(CACHE_COLLECTION)
+          .doc(id)
+          .set({ data: payload });
+        return;
+      } catch (retryErr) {
+        console.warn('[ensureGifDownload] cache create+write', retryErr.message || retryErr);
+        return;
+      }
+    }
+    console.warn('[ensureGifDownload] cache write', msg);
   }
 }
 

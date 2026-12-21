@@ -4,6 +4,10 @@
   "description": "表情包详情（不含真实图）",
   "main": "index.js",
   "dependencies": {
+    "sax": "1.6.1",
     "wx-server-sdk": "~2.6.3"
+  },
+  "overrides": {
+    "sax": "1.6.1"
   }
 }

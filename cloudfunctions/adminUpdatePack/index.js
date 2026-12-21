@@ -183,6 +183,18 @@ exports.main = async (event) => {
     )
       .join(' ')
       .slice(0, 2000);
+    const normCost = (v) => {
+      if (v == null || v === '') return null;
+      const n = Math.floor(Number(v));
+      return Number.isFinite(n) && n >= 1 ? Math.min(999, n) : null;
+    };
+    const costStatic =
+      event.costStatic !== undefined ? normCost(event.costStatic) : normCost(old.costStatic);
+    const costAnim = isEmojiType(contentType)
+      ? event.costAnim !== undefined
+        ? normCost(event.costAnim)
+        : normCost(old.costAnim)
+      : null;
     const staticDriveUrl = String(event.staticDriveUrl || '').trim().slice(0, 500);
     const animDriveUrl = isEmojiType(contentType)
       ? String(event.animDriveUrl || '').trim().slice(0, 500)
@@ -192,6 +204,8 @@ exports.main = async (event) => {
       title,
       description: String(event.description || '').replace(/\r\n/g, '\n').trim().slice(0, 800),
       contentType,
+      costStatic,
+      costAnim,
       staticDriveUrl,
       animDriveUrl,
       categoryId: cat ? cat.id : '',

@@ -2624,8 +2624,16 @@ Page({
       if (!ready || spendablePoints(getCachedEntitlement()) < minUnit) return;
     }
 
+    const hud = this.selectComponent('#saveHud');
     this.setData({ batchSaving: true });
-    wx.showLoading({ title: '准备中...', mask: true });
+    if (hud) {
+      hud.start({
+        title: '正在整理合集',
+        subtitle: `读取 ${packIds.length} 个合集的原图清单…`,
+        percent: 12,
+        indeterminate: true,
+      });
+    }
 
     let jobs = [];
     let skippedPacks = 0;
@@ -2634,15 +2642,18 @@ Page({
       jobs = built.jobs;
       skippedPacks = built.skippedPacks;
       if (built.mixedType) {
-        wx.hideLoading();
+        if (hud) hud.hide();
         this.setData({ batchSaving: false });
         wx.showToast({ title: '请只选择同一类型的合集', icon: 'none' });
         return;
       }
     } catch (err) {
-      wx.hideLoading();
+      if (hud) {
+        hud.fail({ title: '加载合集失败', subtitle: (err && err.message) || '请稍后重试' });
+      } else {
+        wx.showToast({ title: (err && err.message) || '加载合集失败', icon: 'none' });
+      }
       this.setData({ batchSaving: false });
-      wx.showToast({ title: (err && err.message) || '加载合集失败', icon: 'none' });
       return;
     }
 
@@ -2653,7 +2664,7 @@ Page({
     }, 0);
     const avgUnit =
       totalCount > 0 ? Math.max(1, Math.round(totalCost / totalCount)) : downloadCost(variant);
-    wx.hideLoading();
+    if (hud) hud.hide();
 
     if (!totalCount) {
       this.setData({ batchSaving: false });
@@ -2716,33 +2727,63 @@ Page({
       return;
     }
 
+    if (hud) {
+      hud.start({
+        title: `批量保存${kindLabel}`,
+        subtitle: `准备保存共 ${totalCount} 项…`,
+        current: 1,
+        total: totalCount,
+        percent: 4,
+        indeterminate: false,
+      });
+    }
+
     let result;
     try {
       result = await runBatchDownload({
         jobs,
         variant,
-        onProgress: ({ current, total }) => {
-          wx.showLoading({
-            title: `保存中 ${current}/${total}`,
-            mask: true,
-          });
+        onProgress: ({ current, total, percent, subtitle }) => {
+          if (hud) {
+            hud.update({
+              current,
+              total,
+              percent,
+              subtitle,
+              indeterminate: false,
+            });
+          }
         },
       });
     } catch (err) {
-      wx.hideLoading();
+      if (hud) {
+        hud.fail({ title: '保存失败', subtitle: (err && err.message) || '请稍后重试' });
+      } else {
+        wx.showToast({ title: (err && err.message) || '保存失败', icon: 'none' });
+      }
       this.setData({ batchSaving: false });
-      wx.showToast({ title: (err && err.message) || '保存失败', icon: 'none' });
       return;
     }
 
-    wx.hideLoading();
     result.skippedPacks = skippedPacks;
-
-    wx.showToast({
-      title: formatBatchResultTip(result),
-      icon: result.okCount ? 'success' : 'none',
-      duration: 2500,
-    });
+    const tip = formatBatchResultTip(result);
+    if (hud) {
+      if (result.okCount) {
+        hud.succeed({
+          title: `已保存 ${result.okCount} 项到相册`,
+          subtitle: tip,
+          autoHideMs: 2000,
+        });
+      } else {
+        hud.fail({ title: '未能保存', subtitle: tip, autoHideMs: 2200 });
+      }
+    } else {
+      wx.showToast({
+        title: tip,
+        icon: result.okCount ? 'success' : 'none',
+        duration: 2500,
+      });
+    }
 
     if (result.okCount) {
       this.setData({

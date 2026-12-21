@@ -478,4 +478,5 @@
   <heart-burst id="heartBurst" />
   <confetti-burst id="festivalConfetti" />
   <points-reward id="pointsReward" />
+  <save-progress-hud id="saveHud" />
 </view>

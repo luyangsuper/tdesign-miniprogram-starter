@@ -167,6 +167,7 @@ exports.main = async (event) => {
     const previewAsUser = realAdmin && !!event.previewAsUser;
     const priced = resolvePackDownloadCost({
       baseCost,
+      costKey,
       pack,
       settings: pointsSettings,
       isVip: !!entitlement.isVip,

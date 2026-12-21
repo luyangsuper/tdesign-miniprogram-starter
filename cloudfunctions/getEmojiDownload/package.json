@@ -7,6 +7,10 @@
     "dayjs": "1.11.13",
     "gifenc": "1.0.3",
     "pngjs": "7.0.0",
+    "sax": "1.6.1",
     "wx-server-sdk": "~2.6.3"
+  },
+  "overrides": {
+    "sax": "1.6.1"
   }
 }

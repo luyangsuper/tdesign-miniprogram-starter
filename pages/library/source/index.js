@@ -1110,6 +1110,17 @@ Page({
         return;
       }
 
+      const hud = this.selectComponent('#saveHud');
+      if (hud) {
+        hud.start({
+          title: '正在保存素材',
+          subtitle: '准备中…',
+          thumb: this.data.previewDisplayUrl || '',
+          percent: 8,
+          indeterminate: true,
+        });
+      }
+
       const result = await downloadLibraryItem({
         itemId: itemSnap._id,
         format: formatSnap,
@@ -1118,6 +1129,15 @@ Page({
         // 服务端会按 OPENID 判定 admin；客户端只传 ad/points/free
         payVia: pay.payVia === 'admin' ? 'ad' : pay.payVia,
         onEntitlement: (ent) => setCachedEntitlement(ent),
+        onStage: (st) => {
+          if (hud) {
+            hud.update({
+              percent: st.percent,
+              subtitle: st.subtitle,
+              indeterminate: st.stage === 'auth' || st.stage === 'fetch',
+            });
+          }
+        },
       });
       if (result.mode === 'link') {
         await new Promise((resolve, reject) => {
@@ -1127,22 +1147,43 @@ Page({
             fail: reject,
           });
         });
-        wx.showToast({ title: '链接已复制', icon: 'success' });
+        if (hud) {
+          hud.succeed({ title: '链接已复制', subtitle: '可直接粘贴到浏览器下载' });
+        } else {
+          wx.showToast({ title: '链接已复制', icon: 'success' });
+        }
       } else {
         const via = pay.payVia;
-        wx.showToast({
-          title:
-            via === 'admin'
-              ? '已保存'
-              : via === 'ad'
-                ? '已保存（广告）'
-                : '已保存到相册',
-          icon: 'success',
-        });
+        const doneSub =
+          via === 'admin'
+            ? '管理员免扣保存'
+            : via === 'ad'
+              ? '已通过广告抵扣保存'
+              : result.cost
+                ? `已消耗 ${result.cost} 积分`
+                : '免费保存完成';
+        if (hud) {
+          hud.succeed({ title: '已保存到相册', subtitle: doneSub });
+        } else {
+          wx.showToast({
+            title:
+              via === 'admin'
+                ? '已保存'
+                : via === 'ad'
+                  ? '已保存（广告）'
+                  : '已保存到相册',
+            icon: 'success',
+          });
+        }
       }
       this.closePreview();
     } catch (e) {
-      wx.showToast({ title: e.message || '保存失败', icon: 'none' });
+      const hud = this.selectComponent('#saveHud');
+      if (hud) {
+        hud.fail({ title: '保存失败', subtitle: e.message || '请稍后重试' });
+      } else {
+        wx.showToast({ title: e.message || '保存失败', icon: 'none' });
+      }
       this.setData({ saving: false });
     }
   },

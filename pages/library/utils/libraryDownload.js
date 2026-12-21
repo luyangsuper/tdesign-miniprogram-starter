@@ -31,9 +31,10 @@ async function refundLibraryCharge(fromVip, fromPoints, itemId, onEntitlement) {
   }
 }
 
-function downloadUrlToTemp(url) {
+function downloadUrlToTemp(url, onProgress) {
   return new Promise((resolve, reject) => {
-    wx.downloadFile({
+    const emit = typeof onProgress === 'function' ? onProgress : null;
+    const task = wx.downloadFile({
       url,
       success: (res) => {
         if (res.statusCode !== 200 || !res.tempFilePath) {
@@ -45,6 +46,12 @@ function downloadUrlToTemp(url) {
       fail: (err) =>
         reject(new Error((err && (err.errMsg || err.message)) || '下载失败')),
     });
+    if (emit && task && typeof task.onProgressUpdate === 'function') {
+      task.onProgressUpdate((p) => {
+        const raw = Number(p && p.progress);
+        if (Number.isFinite(raw)) emit(Math.max(0, Math.min(100, raw)));
+      });
+    }
   });
 }
 
@@ -74,6 +81,7 @@ export async function downloadLibraryItem(opts = {}) {
   const uiFormat = normalizeLibFormat(opts.format || 'gif');
   const item = opts.item || null;
   const onEntitlement = opts.onEntitlement;
+  const onStage = typeof opts.onStage === 'function' ? opts.onStage : null;
   const payVia = String(opts.payVia || '').trim().toLowerCase();
 
   if (!itemId) throw new Error('参数错误');
@@ -87,9 +95,11 @@ export async function downloadLibraryItem(opts = {}) {
 
   const saveAlbum = canSaveFormatToAlbum(uiFormat) || convertToGif;
   if (saveAlbum && !opts.skipAuth) {
+    if (onStage) onStage({ stage: 'auth', percent: 8, subtitle: '校验相册权限…' });
     await ensureAlbumAuth();
   }
 
+  if (onStage) onStage({ stage: 'fetch', percent: 22, subtitle: '获取原图链接…' });
   const color = String(opts.color || '').trim().toLowerCase();
   const res = await callFunction('getLibraryDownload', {
     itemId,
@@ -112,9 +122,21 @@ export async function downloadLibraryItem(opts = {}) {
 
   if (convertToGif) {
     try {
-      const temp = await downloadUrlToTemp(url);
+      if (onStage) onStage({ stage: 'downloading', percent: 30, subtitle: '正在下载原图…' });
+      const temp = await downloadUrlToTemp(url, (pct) => {
+        if (onStage) {
+          onStage({
+            stage: 'downloading',
+            percent: Math.round(30 + (pct * 38) / 100),
+            subtitle: `下载原图中 ${Math.round(pct)}%…`,
+          });
+        }
+      });
+      if (onStage) onStage({ stage: 'converting', percent: 76, subtitle: '正在转为高清 GIF…' });
       const gifPath = await convertLocalImageToGif(temp);
+      if (onStage) onStage({ stage: 'saving', percent: 94, subtitle: '写入系统相册…' });
       await saveLocalImageToAlbum(gifPath);
+      if (onStage) onStage({ stage: 'done', percent: 100, subtitle: '已保存到相册' });
     } catch (saveErr) {
       await refundLibraryCharge(fromVip, fromPoints, itemId, onEntitlement);
       throw saveErr;
@@ -133,7 +155,21 @@ export async function downloadLibraryItem(opts = {}) {
 
   if (saveAlbum || data.saveToAlbum) {
     try {
-      await saveRemoteMediaToAlbum(url, 'image');
+      if (onStage) onStage({ stage: 'downloading', percent: 30, subtitle: '正在下载原图…' });
+      await saveRemoteMediaToAlbum(url, 'image', (p) => {
+        if (!onStage) return;
+        if (p.stage === 'downloading') {
+          onStage({
+            stage: 'downloading',
+            percent: Math.round(30 + (p.percent * 60) / 100),
+            subtitle: `下载原图中 ${Math.round(p.percent)}%…`,
+          });
+        } else if (p.stage === 'saving') {
+          onStage({ stage: 'saving', percent: 94, subtitle: '写入系统相册…' });
+        } else if (p.stage === 'done') {
+          onStage({ stage: 'done', percent: 100, subtitle: '已保存到相册' });
+        }
+      });
     } catch (saveErr) {
       await refundLibraryCharge(fromVip, fromPoints, itemId, onEntitlement);
       throw saveErr;

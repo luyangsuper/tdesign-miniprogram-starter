@@ -1,0 +1,73 @@
+<view
+  wx:if="{{visible}}"
+  class="save-hud {{leaving ? 'save-hud--leaving' : ''}}"
+  catchtouchmove="noop"
+  bindtap="onBackdropTap"
+>
+  <view class="save-hud__card save-hud__card--{{status}}" catchtap="onBackdropTap">
+    <!-- 顶部环形进度 + 中心预览/状态徽章 -->
+    <view class="save-hud__visual">
+      <view
+        class="save-hud__halo {{status === 'loading' ? 'save-hud__halo--pulse' : ''}} {{status === 'error' ? 'save-hud__halo--error' : ''}}"
+        aria-hidden="true"
+      />
+
+      <!-- 外环：精确进度弧 / 不确定旋转弧 -->
+      <view
+        wx:if="{{status === 'loading' && indeterminate}}"
+        class="save-hud__ring save-hud__ring--spin"
+        aria-hidden="true"
+      />
+      <view
+        wx:else
+        class="save-hud__ring"
+        style="{{ringStyle}}"
+        aria-hidden="true"
+      />
+
+      <!-- 中心圆盘 -->
+      <view class="save-hud__core">
+        <image
+          wx:if="{{thumb && status === 'loading'}}"
+          class="save-hud__thumb"
+          src="{{thumb}}"
+          mode="aspectFit"
+        />
+
+        <!-- 无缩略图时的下载动效箭头 -->
+        <view wx:elif="{{status === 'loading'}}" class="save-hud__arrow-wrap" aria-hidden="true">
+          <view class="save-hud__arrow-stem" />
+          <view class="save-hud__arrow-head" />
+          <view class="save-hud__arrow-tray" />
+        </view>
+
+        <!-- 成功打勾 -->
+        <view wx:elif="{{status === 'success'}}" class="save-hud__check" aria-hidden="true" />
+
+        <!-- 失败感叹号 -->
+        <view wx:else class="save-hud__warn" aria-hidden="true">
+          <view class="save-hud__warn-bar" />
+          <view class="save-hud__warn-dot" />
+        </view>
+      </view>
+
+      <!-- 百分比/批量小胶囊角标 -->
+      <view wx:if="{{status === 'loading'}}" class="save-hud__pill">
+        <text wx:if="{{batchLabel}}">{{batchLabel}} · {{percent}}%</text>
+        <text wx:else>{{percent}}%</text>
+      </view>
+    </view>
+
+    <!-- 标题与实时阶段文案 -->
+    <text class="save-hud__title">{{title}}</text>
+    <text wx:if="{{subtitle}}" class="save-hud__sub">{{subtitle}}</text>
+
+    <!-- 底部流光进度条 -->
+    <view wx:if="{{status !== 'error'}}" class="save-hud__bar-track" aria-hidden="true">
+      <view
+        class="save-hud__bar-fill {{status === 'loading' ? 'save-hud__bar-fill--active' : ''}}"
+        style="width: {{percent}}%;"
+      />
+    </view>
+  </view>
+</view>

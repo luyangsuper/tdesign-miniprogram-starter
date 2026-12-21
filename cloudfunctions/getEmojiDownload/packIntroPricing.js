@@ -58,6 +58,20 @@ function isInPackIntroWindow(pack, settings, nowMs = Date.now()) {
   return nowMs - at < days * DAY_MS;
 }
 
+function normalizePackCostOverride(v) {
+  if (v == null || v === '') return null;
+  const n = Math.floor(Number(v));
+  if (!Number.isFinite(n) || n < 1) return null;
+  return Math.min(999, n);
+}
+
+/** 合集级基础价覆盖：anim 读 pack.costAnim，其余（static/wallpaper/avatar/video）读 pack.costStatic */
+function resolvePackBaseCostOverride(pack, costKey) {
+  if (!pack || typeof pack !== 'object') return null;
+  const raw = costKey === 'anim' ? pack.costAnim : pack.costStatic;
+  return normalizePackCostOverride(raw);
+}
+
 /**
  * @returns {{
  *   cost: number,
@@ -71,13 +85,15 @@ function isInPackIntroWindow(pack, settings, nowMs = Date.now()) {
  */
 function resolvePackDownloadCost({
   baseCost,
+  costKey,
   pack,
   settings,
   isVip,
   isAdmin,
   nowMs = Date.now(),
 } = {}) {
-  const base = Math.max(1, Math.floor(Number(baseCost) || 1));
+  const override = resolvePackBaseCostOverride(pack, costKey);
+  const base = Math.max(1, Math.floor(Number(override != null ? override : baseCost) || 1));
   const { enabled, days, mul } = introDealFromSettings(settings);
   const publishedAt = packPublishedAtMs(pack);
   const introEndsAt = publishedAt > 0 ? publishedAt + days * DAY_MS : 0;
@@ -113,5 +129,7 @@ module.exports = {
   packPublishedAtMs,
   introDealFromSettings,
   isInPackIntroWindow,
+  normalizePackCostOverride,
+  resolvePackBaseCostOverride,
   resolvePackDownloadCost,
 };

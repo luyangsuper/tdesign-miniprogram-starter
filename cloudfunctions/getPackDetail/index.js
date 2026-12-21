@@ -140,6 +140,12 @@ async function getDetail(packId, OPENID) {
   const publishedAt = toMs(pack.publishedAt);
   const createdAt = toMs(pack.createdAt);
 
+  const normCost = (v) => {
+    if (v == null || v === '') return null;
+    const n = Math.floor(Number(v));
+    return Number.isFinite(n) && n >= 1 ? Math.min(999, n) : null;
+  };
+
   const data = {
     _id: pack._id,
     title: pack.title,
@@ -148,6 +154,8 @@ async function getDetail(packId, OPENID) {
     contentTypeName: contentTypeLabel(contentType),
     categoryId: pack.categoryId || '',
     categoryName: pack.categoryName || '',
+    costStatic: normCost(pack.costStatic),
+    costAnim: isEmojiType(contentType) ? normCost(pack.costAnim) : null,
     coverUrl,
     previewUrls,
     previewVideoUrl,

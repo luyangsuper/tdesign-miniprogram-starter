@@ -116,6 +116,14 @@ exports.main = async (event) => {
         title: pack.title || '',
         description: pack.description || '',
         contentType,
+        costStatic:
+          pack.costStatic != null && Number(pack.costStatic) >= 1
+            ? Math.min(999, Math.floor(Number(pack.costStatic)))
+            : null,
+        costAnim:
+          isEmojiType(contentType) && pack.costAnim != null && Number(pack.costAnim) >= 1
+            ? Math.min(999, Math.floor(Number(pack.costAnim)))
+            : null,
         staticDriveUrl: pack.staticDriveUrl || '',
         animDriveUrl: pack.animDriveUrl || '',
         categoryId: pack.categoryId || '',

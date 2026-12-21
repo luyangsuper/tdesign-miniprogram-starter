@@ -9,13 +9,22 @@ const STORAGE_KEY = 'whats_new_seen_version';
  * 与 package.json version 对齐；发版必改。
  * 未在 RELEASES 里登记的版本不会出红点。
  */
-export const APP_VERSION = '3.10.0';
+export const APP_VERSION = '3.11.0';
 
 /**
  * @typedef {{ version: string, title?: string, items: string[] }} WhatsNewRelease
  * @type {WhatsNewRelease[]}
  */
 export const RELEASES = [
+  {
+    version: '3.11.0',
+    title: '更新说明',
+    items: [
+      '合集详情定价升级：支持按不同合集展示专属静图 / 动图积分价，限时优惠与会员价一目了然',
+      '「文字表情」工具全面适配暗黑模式与系统主题色，夜间制作更护眼顺手',
+      '优化合集详情加载与保存体验，修复若干细节问题',
+    ],
+  },
   {
     version: '3.10.0',
     title: '更新说明',

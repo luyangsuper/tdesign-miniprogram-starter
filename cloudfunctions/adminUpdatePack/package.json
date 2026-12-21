@@ -4,6 +4,10 @@
   "description": "管理员更新表情包",
   "main": "index.js",
   "dependencies": {
+    "sax": "1.6.1",
     "wx-server-sdk": "~2.6.3"
+  },
+  "overrides": {
+    "sax": "1.6.1"
   }
 }

@@ -466,3 +466,5 @@
     />
   </view>
 </t-popup>
+
+<save-progress-hud id="saveHud" />

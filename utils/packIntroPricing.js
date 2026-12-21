@@ -128,6 +128,19 @@ export function isInPackIntroWindow(pack, nowMs = Date.now()) {
  *   compareKind: ''|'later'|'member'|'guest',
  * }}
  */
+export function normalizePackCostOverride(v) {
+  if (v == null || v === '') return null;
+  const n = Math.floor(Number(v));
+  if (!Number.isFinite(n) || n < 1) return null;
+  return Math.min(999, n);
+}
+
+export function resolvePackBaseCostOverride(pack, costKey) {
+  if (!pack || typeof pack !== 'object') return null;
+  const raw = costKey === 'anim' ? pack.costAnim : pack.costStatic;
+  return normalizePackCostOverride(raw);
+}
+
 export function resolvePackSaveCost({
   pack,
   contentType,
@@ -138,7 +151,10 @@ export function resolvePackSaveCost({
 } = {}) {
   ensureDealLoaded();
   const deal = getPackIntroDeal();
-  const baseCost = downloadCost(resolveDownloadCostKey(contentType, variant));
+  const costKey = resolveDownloadCostKey(contentType, variant);
+  const override = resolvePackBaseCostOverride(pack, costKey);
+  const baseCost =
+    override != null ? override : downloadCost(costKey);
   const publishedAt = packPublishedAtMs(pack);
   const introEndsAt = publishedAt > 0 ? publishedAt + deal.days * DAY_MS : 0;
   const inIntro = isInPackIntroWindow(pack, nowMs);
