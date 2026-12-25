@@ -297,6 +297,10 @@ Page({
     saving: false,
     pack: null,
     emojiSlots: [],
+    editableIndices: [],
+    editableAnimIndices: [],
+    editSheetVisible: false,
+    editSheetIndex: 0,
     heroSlides: [],
     heroCurrent: 0,
     heroVideoPlaying: false,
@@ -924,6 +928,12 @@ Page({
       );
       const heroSlides = this.buildHeroSlides(pack, emojiSlotsAll);
       const itemCountText = formatItemCount(pack.emojiCount, contentType);
+      const editableIndices = emojiSlotsAll
+        .filter((s) => s && s.hasTemplate)
+        .map((s) => s.index);
+      const editableAnimIndices = emojiSlotsAll
+        .filter((s) => s && s.hasAnimTemplate)
+        .map((s) => s.index);
       const saveSectionTitle =
         contentType === 'video'
           ? '保存视频'
@@ -974,6 +984,8 @@ Page({
         selectedCount: summary.selectedCount,
         selectedCost: summary.selectedCost,
         allSelected: summary.allSelected,
+        editableIndices,
+        editableAnimIndices,
         loading: false,
       });
       this.applyAdminView();
@@ -1272,6 +1284,36 @@ Page({
       },
     );
     this.applySlots(next);
+  },
+
+  onOpenFirstEditText() {
+    const list =
+      (this.data.downloadVariant === 'anim'
+        ? this.data.editableAnimIndices
+        : this.data.editableIndices) || [];
+    if (!list.length) return;
+    this.setData({
+      editSheetVisible: true,
+      editSheetIndex: Number(list[0]),
+    });
+  },
+
+  onEditTextTap(e) {
+    const index = Number(e.currentTarget.dataset.index);
+    if (Number.isNaN(index) || !this.data.packId) return;
+    this.setData({
+      editSheetVisible: true,
+      editSheetIndex: index,
+    });
+  },
+
+  onCloseEditSheet() {
+    this.setData({ editSheetVisible: false });
+  },
+
+  onEditSheetSaved() {
+    this.refreshEntitlementUi();
+    this.burstFestivalConfetti();
   },
 
   /** 可下载时点封面勾选；视频未勾选态可点开播放；图片仍不开放大图 */
@@ -1664,6 +1706,7 @@ Page({
   },
 
   async onSaveOrRedeem(e) {
+    if (this.data.saving) return;
     const variant = this.data.downloadVariant === 'anim' ? 'anim' : 'static';
     if (!this.data.canSaveStatic) {
       const ready = await this.offerAdOrRedeem('static', {

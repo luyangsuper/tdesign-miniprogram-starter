@@ -1,0 +1,168 @@
+<view class="tts {{visible ? 'tts--open' : ''}}" wx:if="{{visible}}" catchtouchmove="noop">
+  <view class="tts__mask" bindtap="onClose" />
+
+  <view class="tts__sheet" style="{{themeStyle}}">
+    <view class="tts__handle" aria-hidden="true" />
+
+    <!-- 顶部栏：标题 + 左右切换计数 + 关闭 -->
+    <view class="tts__header">
+      <view class="tts__title-wrap">
+        <text class="tts__title">{{variant === 'anim' ? '动态改字' : '改字表情'}}</text>
+        <text class="tts__counter" wx:if="{{editableIndices.length > 1}}">{{cursor + 1}} / {{editableIndices.length}}</text>
+      </view>
+      <view
+        class="tts__close"
+        hover-class="tts__close--press"
+        bindtap="onClose"
+        aria-role="button"
+        aria-label="关闭"
+      >
+        <view class="tts__close-icon" aria-hidden="true" />
+      </view>
+    </view>
+
+    <scroll-view class="tts__scroll" scroll-y enhanced show-scrollbar="{{false}}">
+      <!-- 预览区：原生 <image> + 左右切换箭头 + 滑动手势（离屏 Canvas 2D 算图） -->
+      <view
+        class="tts__preview-wrap"
+        bindtouchstart="onPreviewTouchStart"
+        bindtouchend="onPreviewTouchEnd"
+      >
+        <view
+          wx:if="{{editableIndices.length > 1}}"
+          class="tts__nav {{cursor <= 0 ? 'tts__nav--disabled' : ''}}"
+          bindtap="onPrevSlot"
+          aria-role="button"
+          aria-label="上一张"
+        >
+          <view class="tts__nav-icon tts__nav-icon--prev" aria-hidden="true" />
+        </view>
+
+        <view class="tts__preview-box">
+          <view class="tts__state" wx:if="{{loading}}">
+            <fun-loading />
+            <text class="tts__state-text">准备底图中…</text>
+          </view>
+          <view class="tts__state" wx:elif="{{error}}">
+            <text class="tts__state-text tts__state-text--err">{{error}}</text>
+            <t-button size="extra-small" theme="primary" shape="round" content="重试" bind:tap="onRetry" />
+          </view>
+          <image
+            wx:elif="{{previewUrl}}"
+            class="tts__preview-img"
+            src="{{previewUrl}}"
+            mode="aspectFit"
+            show-menu-by-longpress="{{false}}"
+          />
+          <view
+            class="tts__rendering {{rendering && !loading ? 'tts__rendering--show' : ''}}"
+            aria-hidden="true"
+          >
+            <view class="tts__rendering-dot" />
+            <text class="tts__rendering-text">更新中</text>
+          </view>
+        </view>
+
+        <view
+          wx:if="{{editableIndices.length > 1}}"
+          class="tts__nav {{cursor >= editableIndices.length - 1 ? 'tts__nav--disabled' : ''}}"
+          bindtap="onNextSlot"
+          aria-role="button"
+          aria-label="下一张"
+        >
+          <view class="tts__nav-icon tts__nav-icon--next" aria-hidden="true" />
+        </view>
+      </view>
+
+      <text class="tts__tip" wx:if="{{editableIndices.length > 1}}">
+        左右滑动或点箭头切换表情 · 预览含水印，保存无水印
+      </text>
+      <text class="tts__tip" wx:else>预览含防盗水印 · 保存为无水印高清图</text>
+
+      <!-- 输入文字区 -->
+      <view class="tts__card" wx:if="{{!loading && !error && slots.length}}">
+        <view class="tts__card-head">
+          <text class="tts__card-title">输入文字</text>
+          <text class="tts__link" bindtap="onResetDefault">恢复默认</text>
+        </view>
+
+        <view class="tts__slot" wx:for="{{slots}}" wx:key="id">
+          <view class="tts__slot-head">
+            <text class="tts__slot-label">{{item.label}}</text>
+            <view class="tts__slot-tools">
+              <view
+                class="tts__ai-btn {{inspireBusy ? 'tts__ai-btn--busy' : ''}} {{inspireUsed ? 'tts__ai-btn--used' : ''}} {{!isVip && !inspireUsed ? 'tts__ai-btn--vip' : ''}}"
+                hover-class="tts__ai-btn--press"
+                data-id="{{item.id}}"
+                bindtap="onAiSuggest"
+                aria-role="button"
+                aria-label="随机推荐文案"
+              >
+                <view class="tts__ai-spin" wx:if="{{inspireBusy}}" />
+                <text class="tts__ai-btn-text">{{inspireBusy ? '生成中' : inspireUsed ? '已获取' : isVip ? '✦ 随机文案' : '✦ 会员文案'}}</text>
+              </view>
+              <text class="tts__slot-count">{{item.value.length}}/{{item.maxLength}}</text>
+            </view>
+          </view>
+          <textarea
+            class="tts__textarea"
+            value="{{item.value}}"
+            maxlength="{{item.maxLength}}"
+            auto-height
+            fixed
+            placeholder="请输入文字"
+            data-id="{{item.id}}"
+            bindinput="onSlotInput"
+          />
+          <view class="tts__presets" wx:if="{{item.aiPresets.length}}">
+            <text class="tts__presets-label tts__presets-label--ai">推荐文案（点选使用 · 每张限一次）</text>
+            <view class="tts__presets-list">
+              <view
+                wx:for="{{item.aiPresets}}"
+                wx:for-item="preset"
+                wx:key="*this"
+                class="tts__preset tts__preset--ai {{item.value === preset ? 'tts__preset--active' : ''}}"
+                hover-class="tts__preset--press"
+                data-id="{{item.id}}"
+                data-text="{{preset}}"
+                bindtap="onPickPreset"
+              >{{preset}}</view>
+            </view>
+          </view>
+          <view class="tts__presets" wx:if="{{item.presets.length}}">
+            <text class="tts__presets-label">预设文案</text>
+            <view class="tts__presets-list">
+              <view
+                wx:for="{{item.presets}}"
+                wx:for-item="preset"
+                wx:key="*this"
+                class="tts__preset {{item.value === preset ? 'tts__preset--active' : ''}}"
+                hover-class="tts__preset--press"
+                data-id="{{item.id}}"
+                data-text="{{preset}}"
+                bindtap="onPickPreset"
+              >{{preset}}</view>
+            </view>
+          </view>
+        </view>
+      </view>
+
+      <view class="tts__scroll-pad" />
+    </scroll-view>
+
+    <!-- 底部操作栏 -->
+    <view class="tts__footer">
+      <t-button
+        t-class="tts__btn"
+        theme="primary"
+        shape="round"
+        block
+        loading="{{exporting}}"
+        disabled="{{exporting || loading || !!error || !previewUrl}}"
+        content="{{exporting && exportText ? exportText : (unitCost > 0 ? (variant === 'anim' ? '保存动图 · ' : '保存相册 · ') + unitCost + ' 积分' : (variant === 'anim' ? '保存动图' : '保存相册'))}}"
+        bind:tap="onSaveAlbum"
+      />
+    </view>
+  </view>
+  <save-progress-hud id="saveHud" />
+</view>

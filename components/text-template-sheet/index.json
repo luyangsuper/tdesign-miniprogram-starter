@@ -1,0 +1,8 @@
+{
+  "component": true,
+  "usingComponents": {
+    "fun-loading": "/components/fun-loading/index",
+    "save-progress-hud": "/components/save-progress-hud/index",
+    "t-button": "tdesign-miniprogram/button/button"
+  }
+}

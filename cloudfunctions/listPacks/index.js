@@ -105,6 +105,10 @@ const PACK_FIELDS = {
   emojiAnimMeanings: true,
   emojiMeaningsText: true,
   emojiCount: true,
+  hasTextTemplate: true,
+  hasAnimTextTemplate: true,
+  editableSlotIndices: true,
+  editableAnimSlotIndices: true,
   downloadCount: true,
   viewCount: true,
   categoryId: true,
@@ -528,6 +532,14 @@ async function mapPacksWithCovers(
       categoryId: p.categoryId || '',
       categoryName: String(p.categoryName || '').trim(),
       hasAnim: !!hasAnim,
+      hasTextTemplate: !!(p.hasTextTemplate || p.hasAnimTextTemplate),
+      hasAnimTextTemplate: !!p.hasAnimTextTemplate,
+      editableSlotIndices: Array.isArray(p.editableSlotIndices)
+        ? p.editableSlotIndices.map((n) => Math.floor(Number(n))).filter((n) => !Number.isNaN(n) && n >= 0)
+        : [],
+      editableAnimSlotIndices: Array.isArray(p.editableAnimSlotIndices)
+        ? p.editableAnimSlotIndices.map((n) => Math.floor(Number(n))).filter((n) => !Number.isNaN(n) && n >= 0)
+        : [],
       createdAt,
       publishedAt,
       lastDownloadAt,

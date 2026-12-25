@@ -208,6 +208,18 @@
         </block>
       </view>
 
+      <view
+        class="detail__editable-banner"
+        wx:if="{{downloadVariant === 'anim' ? editableAnimIndices.length : editableIndices.length}}"
+        bindtap="onOpenFirstEditText"
+      >
+        <view class="detail__editable-banner-left">
+          <text class="detail__editable-banner-tag">{{downloadVariant === 'anim' ? '动态改字' : '可改字'}}</text>
+          <text class="detail__editable-banner-text">共 {{downloadVariant === 'anim' ? editableAnimIndices.length : editableIndices.length}} 张{{downloadVariant === 'anim' ? '动态' : ''}}表情支持自定义文字</text>
+        </view>
+        <text class="detail__editable-banner-cta">去改字 ›</text>
+      </view>
+
       <!-- 静/动切换：仅表情合集且存在动态原图时展示 -->
       <view class="detail__variant" wx:if="{{showVariantToggle && canSaveStatic}}">
         <view
@@ -344,7 +356,26 @@
             class="detail__slot-bar {{item.selected ? 'detail__slot-bar--on' : ''}}"
             aria-hidden="true"
           />
+          <view class="detail__slot-actions" wx:if="{{downloadVariant === 'anim' ? item.hasAnimTemplate : item.hasTemplate}}">
+            <view
+              class="detail__slot-act detail__slot-act--edit"
+              hover-class="detail__slot-act--press"
+              data-index="{{item.index}}"
+              catchtap="onEditTextTap"
+              aria-role="button"
+              aria-label="改字"
+            >改字</view>
+            <view
+              class="detail__slot-act detail__slot-act--save {{downloadReady ? '' : 'detail__slot-act--muted'}} {{saving || (downloadReady && !item.selectable) ? 'detail__slot-act--disabled' : ''}}"
+              hover-class="detail__slot-act--press"
+              data-index="{{item.index}}"
+              catchtap="onSaveOrRedeem"
+              aria-role="button"
+              aria-label="保存"
+            >保存</view>
+          </view>
           <t-button
+            wx:else
             t-class="detail__slot-btn"
             size="small"
             theme="{{downloadReady ? 'primary' : 'default'}}"
@@ -479,4 +510,15 @@
   <confetti-burst id="festivalConfetti" />
   <points-reward id="pointsReward" />
   <save-progress-hud id="saveHud" />
+  <text-template-sheet
+    visible="{{editSheetVisible}}"
+    packId="{{packId}}"
+    variant="{{downloadVariant}}"
+    editableIndices="{{downloadVariant === 'anim' ? editableAnimIndices : editableIndices}}"
+    initialIndex="{{editSheetIndex}}"
+    unitCost="{{downloadVariant === 'anim' ? costAnim : costStatic}}"
+    bind:saved="onEditSheetSaved"
+    bind:entitlementchange="refreshEntitlementUi"
+    bind:close="onCloseEditSheet"
+  />
 </view>

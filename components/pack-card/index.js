@@ -47,6 +47,10 @@ Component({
       type: String,
       value: '',
     },
+    hasTextTemplate: {
+      type: Boolean,
+      value: false,
+    },
     cardWidth: {
       type: Number,
       value: 0,

@@ -59,6 +59,22 @@ async function getDetail(packId, OPENID) {
     String(fid || '').trim() ? String(rawAnimMeanings[i] || '').trim() : '',
   );
   const pairKeys = Array.isArray(pack.pairKeys) ? pack.pairKeys : [];
+  const rawTemplates = Array.isArray(pack.emojiTemplates) ? pack.emojiTemplates : [];
+  const rawAnimTemplates = Array.isArray(pack.emojiAnimTemplates) ? pack.emojiAnimTemplates : [];
+  const isValidTpl = (t) =>
+    !!(t && t.bgFileID && Array.isArray(t.textSlots) && t.textSlots.length);
+  const hasAnimTextTemplate =
+    !!pack.hasAnimTextTemplate || rawAnimTemplates.some(isValidTpl);
+  const hasTextTemplate =
+    !!pack.hasTextTemplate || rawTemplates.some(isValidTpl) || hasAnimTextTemplate;
+  const editableAnimSlotIndices = Array.isArray(pack.editableAnimSlotIndices)
+    ? pack.editableAnimSlotIndices
+        .map((n) => Math.floor(Number(n)))
+        .filter((n) => !Number.isNaN(n) && n >= 0)
+    : rawAnimTemplates.reduce((acc, t, i) => {
+        if (isValidTpl(t)) acc.push(i);
+        return acc;
+      }, []);
 
   const urlMap = await resolveTempUrls(cloud, [
     pack.coverFileID,
@@ -93,6 +109,13 @@ async function getDetail(packId, OPENID) {
       animUrl: '',
       hasStatic: !!staticId,
       hasAnim: isEmojiType(contentType) && !!animId,
+      hasTemplate: isValidTpl(rawTemplates[i]),
+      template: isValidTpl(rawTemplates[i]) ? rawTemplates[i] : null,
+      hasAnimTemplate: isEmojiType(contentType) && isValidTpl(rawAnimTemplates[i]),
+      animTemplate:
+        isEmojiType(contentType) && isValidTpl(rawAnimTemplates[i])
+          ? rawAnimTemplates[i]
+          : null,
       staticReady: false,
       animReady: false,
       mediaKind: contentType === 'video' ? 'video' : 'image',
@@ -164,6 +187,9 @@ async function getDetail(packId, OPENID) {
     emojiAnimMeanings,
     slots,
     hasAnimAny,
+    hasTextTemplate,
+    hasAnimTextTemplate,
+    editableAnimSlotIndices,
     emojiCount,
     downloadCount: pack.downloadCount || 0,
     viewCount,
@@ -247,6 +273,48 @@ async function resolveSlotUrls(packId, indexes, variant) {
   };
 }
 
+async function resolveTemplateUrls(packId, index, variant) {
+  const doc = await db.collection('packs').doc(packId).get();
+  const pack = doc.data;
+  if (!pack || pack.status !== 'published') {
+    return { ok: false, code: 'NOT_FOUND', message: '合集不存在' };
+  }
+  const wantAnim = variant === 'anim';
+  const idx = Math.floor(Number(index));
+  const rawTemplates = wantAnim
+    ? Array.isArray(pack.emojiAnimTemplates)
+      ? pack.emojiAnimTemplates
+      : []
+    : Array.isArray(pack.emojiTemplates)
+      ? pack.emojiTemplates
+      : [];
+  const tpl = !Number.isNaN(idx) && idx >= 0 ? rawTemplates[idx] : null;
+  if (!tpl || !tpl.bgFileID || !Array.isArray(tpl.textSlots) || !tpl.textSlots.length) {
+    return { ok: false, code: 'NO_TEMPLATE', message: '该表情未配置改字模板' };
+  }
+  const frameFileIDs =
+    wantAnim && Array.isArray(tpl.frameFileIDs)
+      ? tpl.frameFileIDs.filter(Boolean)
+      : [];
+  const fileIds = [tpl.bgFileID, tpl.fgFileID, tpl.maskFileID, ...frameFileIDs].filter(Boolean);
+  const urlMap = await resolveTempUrls(cloud, fileIds);
+  const frameUrls = frameFileIDs.map((fid) => urlMap[fid] || '').filter(Boolean);
+  return {
+    ok: true,
+    data: {
+      index: idx,
+      variant: wantAnim ? 'anim' : 'static',
+      template: tpl,
+      bgUrl: (tpl.bgFileID && urlMap[tpl.bgFileID]) || '',
+      fgUrl: (tpl.fgFileID && urlMap[tpl.fgFileID]) || '',
+      maskUrl: (tpl.maskFileID && urlMap[tpl.maskFileID]) || '',
+      frameUrls,
+      fps: Number(tpl.fps) > 0 ? Number(tpl.fps) : 10,
+      gifPlaybackSpeed: Number(tpl.gifPlaybackSpeed) > 0 ? Number(tpl.gifPlaybackSpeed) : 1,
+    },
+  };
+}
+
 exports.main = async (event = {}) => {
   const { OPENID } = cloud.getWXContext();
   const packId = event.packId || event.id;
@@ -257,6 +325,9 @@ exports.main = async (event = {}) => {
   try {
     if (event.action === 'resolveSlotUrls') {
       return await resolveSlotUrls(packId, event.indexes, event.variant);
+    }
+    if (event.action === 'resolveTemplateUrls') {
+      return await resolveTemplateUrls(packId, event.index, event.variant);
     }
     return await getDetail(packId, OPENID);
   } catch (e) {

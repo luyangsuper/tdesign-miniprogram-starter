@@ -449,6 +449,12 @@
                               custom-style="{{item.pack.categoryTagStyle}}"
                             >{{item.pack.categoryName}}</t-tag>
                           </view>
+                          <view
+                            wx:if="{{item.pack.hasTextTemplate}}"
+                            class="home__pack-row-edit-tag"
+                          >
+                            <text class="home__pack-row-edit-text">可改字</text>
+                          </view>
                           <text
                             wx:if="{{isAdmin}}"
                             class="home__pack-row-meta"
@@ -514,6 +520,7 @@
                       downloadCount="{{item.pack.downloadCount}}"
                       categoryId="{{item.pack.categoryId}}"
                       categoryName="{{item.pack.categoryName}}"
+                      hasTextTemplate="{{item.pack.hasTextTemplate}}"
                       coverRatio="{{item.pack.coverRatio}}"
                       cardWidth="{{fullCardWidth || cardWidth}}"
                       showAdmin="{{isAdmin}}"
@@ -551,6 +558,7 @@
                           downloadCount="{{pack.downloadCount}}"
                           categoryId="{{pack.categoryId}}"
                           categoryName="{{pack.categoryName}}"
+                          hasTextTemplate="{{pack.hasTextTemplate}}"
                           coverRatio="{{pack.coverRatio}}"
                           cardWidth="{{cardWidth}}"
                           showAdmin="{{isAdmin}}"

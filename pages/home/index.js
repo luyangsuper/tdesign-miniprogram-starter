@@ -166,6 +166,7 @@ function enrichPreviewRowPack(pack, rowCount = 4) {
     (gridTotal > 0 ? `${gridTotal} ${countUnit}` : '');
   const categoryName = String(pack.categoryName || '').trim();
   const categoryId = String(pack.categoryId || '').trim();
+  const hasTextTemplate = !!pack.hasTextTemplate;
   const mood = resolvePackMood(pack);
   return {
     ...pack,
@@ -194,6 +195,7 @@ function enrichPreviewRowPack(pack, rowCount = 4) {
     moreCount,
     previewRowCount: slotsWanted,
     hasAnim: !!pack.hasAnim,
+    hasTextTemplate,
     mood,
     moodId: mood ? mood.id : '',
     isNew: !!(mood && mood.id === 'fresh'),

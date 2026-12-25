@@ -2,7 +2,7 @@ const crypto = require('crypto');
 const https = require('https');
 const { getProduct } = require('./products');
 const { resolveLiveProduct } = require('./pricingSettings');
-const { buildEntitlement, syncVipMonthQuota } = require('./membership');
+const { MONTHLY_QUOTA, periodKey, buildEntitlement, syncVipMonthQuota } = require('./membership');
 const { toMs, dayjs } = require('./time');
 const { recordPointsLog, walletBalanceOf } = require('./pointsLog');
 
@@ -196,6 +196,13 @@ function computeGrantPatch(user, type, value) {
     const base = Math.max(now, prevExpire);
     const stacked = prevExpire > now;
     const next = dayjs(base).add(days, 'day').toDate();
+    const period = periodKey(now);
+    const samePeriod = String(user.vipQuotaPeriod || '') === period;
+    const curQuota = stacked && samePeriod ? Math.max(0, Number(user.vipMonthQuota) || 0) : 0;
+    // 立即发放本单对应的包月积分（按 30 天 = 1 个月额度）；会员到期时间仍从 max(现在, 原到期) 向后顺延
+    const months = days >= 28 ? Math.max(1, Math.round(days / 30)) : 1;
+    const addQuota = months * MONTHLY_QUOTA;
+    const nextQuota = curQuota + addQuota;
     return {
       grant: {
         grantType: 'vip_days',
@@ -203,8 +210,17 @@ function computeGrantPatch(user, type, value) {
         vipExpireAt: next.getTime(),
         stacked,
         prevVipExpireAt: prevExpire || null,
+        addedVipQuota: addQuota,
+        vipQuotaPeriod: period,
       },
-      userPatch: { vipExpireAt: next },
+      userPatch: {
+        vipExpireAt: next,
+        vipMonthQuota: nextQuota,
+        vipQuotaPeriod: period,
+      },
+      vipQuotaAdd: addQuota,
+      vipQuotaStacked: stacked,
+      vipQuotaPeriod: period,
     };
   }
   if (type === 'points') {
@@ -330,7 +346,12 @@ async function deliverOrderDirect(db, order, meta = {}, presetGrant = null) {
 
   const userRef = db.collection('users').doc(openid);
   const userSnap = await userRef.get();
-  const user = (userSnap && userSnap.data) || { openid, points: 0 };
+  const rawUser = (userSnap && userSnap.data) || { openid, points: 0 };
+  // 续费前先结算跨月未领的当月额度，避免覆盖老会员当月应得额度
+  const user =
+    grantType === 'vip_days'
+      ? await syncVipMonthQuota(userRef, rawUser, db.serverDate(), db)
+      : rawUser;
   const computed = computeGrantPatch(user, grantType, grantValue);
   const userData = {
     updatedAt: db.serverDate(),
@@ -367,6 +388,24 @@ async function deliverOrderDirect(db, order, meta = {}, presetGrant = null) {
       reason: 'purchase',
       title: '购买积分',
       meta: { orderId, productId: order.productId || '' },
+    });
+  }
+  if (computed.vipQuotaAdd) {
+    await recordPointsLog(db, {
+      openid,
+      delta: computed.vipQuotaAdd,
+      balance: walletBalanceOf(after),
+      reason: 'vip_month',
+      title: computed.vipQuotaStacked ? '续费包月额度（立即到账）' : '开通包月本月额度',
+      meta: {
+        orderId,
+        productId: order.productId || '',
+        days: computed.grant && computed.grant.days,
+        fromVip: computed.vipQuotaAdd,
+        fromPoints: 0,
+        stacked: !!computed.vipQuotaStacked,
+        period: computed.vipQuotaPeriod || '',
+      },
     });
   }
   const synced = await syncVipMonthQuota(userRef, after, db.serverDate(), db);
@@ -498,12 +537,33 @@ async function reclaimOrderGrant(db, order) {
         nextMs = dayjs(cur).subtract(days, 'day').valueOf();
       }
       const now = Date.now();
-      await userRef.update({
-        data: {
-          vipExpireAt: nextMs > now ? new Date(nextMs) : null,
-          updatedAt: db.serverDate(),
-        },
-      });
+      const refundQuota = Math.max(0, Number(grant.addedVipQuota) || 0);
+      const nextQuota =
+        refundQuota > 0 && nextMs > now
+          ? Math.max(0, (Number(user.vipMonthQuota) || 0) - refundQuota)
+          : nextMs > now
+            ? Math.max(0, Number(user.vipMonthQuota) || 0)
+            : 0;
+      const patch = {
+        vipExpireAt: nextMs > now ? new Date(nextMs) : null,
+        vipMonthQuota: nextQuota,
+        updatedAt: db.serverDate(),
+      };
+      if (!(nextMs > now)) patch.vipQuotaPeriod = '';
+      await userRef.update({ data: patch });
+      if (refundQuota > 0) {
+        const deducted = Math.max(0, (Number(user.vipMonthQuota) || 0) - nextQuota);
+        if (deducted > 0) {
+          await recordPointsLog(db, {
+            openid,
+            delta: -deducted,
+            balance: Math.max(0, Number(user.points) || 0) + nextQuota,
+            reason: 'purchase_refund',
+            title: '包月退款回收额度',
+            meta: { orderId: order._id, fromVip: deducted, fromPoints: 0 },
+          });
+        }
+      }
       // 退会员后若已非 VIP，卸下会员框（付费/成就框保留）
       if (!(nextMs > now)) {
         const fid = String(user.avatarFrameId || '').trim();

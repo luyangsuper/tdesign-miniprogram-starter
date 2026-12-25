@@ -4,6 +4,10 @@
   "description": "按封面与分类生成合集标题简介；管理端可配置多套接口",
   "main": "index.js",
   "dependencies": {
+    "sax": "1.6.1",
     "wx-server-sdk": "3.0.5-beta.1"
+  },
+  "overrides": {
+    "sax": "1.6.1"
   }
 }

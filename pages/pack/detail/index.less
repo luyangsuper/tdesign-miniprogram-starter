@@ -614,6 +614,107 @@
     z-index: 3;
   }
 
+  &__editable-banner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16rpx;
+    margin: 14rpx 0 18rpx;
+    padding: 16rpx 22rpx;
+    border-radius: 18rpx;
+    background: linear-gradient(135deg, #fff7ed 0%, #ffedd5 100%);
+    border: 1rpx solid rgba(234, 88, 12, 0.25);
+
+    &:active {
+      opacity: 0.88;
+    }
+  }
+
+  &__editable-banner-left {
+    display: flex;
+    align-items: center;
+    gap: 12rpx;
+    min-width: 0;
+  }
+
+  &__editable-banner-tag {
+    flex-shrink: 0;
+    padding: 2rpx 12rpx;
+    border-radius: 999rpx;
+    background: #ea580c;
+    color: #fff;
+    font-size: 20rpx;
+    font-weight: 600;
+    line-height: 1.4;
+  }
+
+  &__editable-banner-text {
+    font-size: 24rpx;
+    color: #9a3412;
+    font-weight: 500;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  &__editable-banner-cta {
+    flex-shrink: 0;
+    font-size: 24rpx;
+    font-weight: 700;
+    color: #ea580c;
+  }
+
+  &__slot-actions {
+    display: flex;
+    align-items: center;
+    gap: 10rpx;
+    margin-top: 10rpx;
+  }
+
+  &__slot-act {
+    flex: 1;
+    min-width: 0;
+    height: 56rpx;
+    border-radius: 999rpx;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 23rpx;
+    font-weight: 600;
+    line-height: 1;
+    letter-spacing: 1rpx;
+    box-sizing: border-box;
+    transition:
+      transform 0.14s ease,
+      opacity 0.14s ease;
+
+    &--press {
+      opacity: 0.82;
+      transform: scale(0.96);
+    }
+
+    &--edit {
+      background: linear-gradient(135deg, #ff8533 0%, #f05a28 100%);
+      color: #fff;
+      box-shadow: 0 4rpx 10rpx rgba(240, 90, 40, 0.22);
+    }
+
+    &--save {
+      background: var(--td-brand-color-light, rgba(7, 193, 96, 0.12));
+      color: var(--td-brand-color, #07c160);
+    }
+
+    &--muted {
+      background: var(--td-bg-color-secondarycontainer, #f2f3f5);
+      color: var(--td-text-color-secondary, #646a73);
+    }
+
+    &--disabled {
+      opacity: 0.45;
+      pointer-events: none;
+    }
+  }
+
   &__slot-check {
     position: absolute;
     top: 12rpx;

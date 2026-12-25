@@ -847,16 +847,298 @@ async function handleListModels(event) {
   }
 }
 
+function sanitizeSuggestionList(list, maxLength, excludeSet, limit = 6) {
+  const cap = Math.max(2, Math.min(40, Math.round(Number(maxLength) || 20)));
+  const seen = new Set();
+  const out = [];
+  for (let i = 0; i < (list || []).length; i += 1) {
+    let s = String(list[i] || '')
+      .replace(/^[\s\-*•·\d.、)\]】"“”'‘’]+/, '')
+      .replace(/["“”'‘’\s]+$/, '')
+      .trim();
+    if (!s) continue;
+    // Drop leaked JSON fragments
+    if (/[{}\[\]]/.test(s) || /"suggestions"/i.test(s)) continue;
+    if (s.length > cap) s = s.slice(0, cap);
+    if (seen.has(s) || (excludeSet && excludeSet.has(s))) continue;
+    seen.add(s);
+    out.push(s);
+    if (out.length >= limit) break;
+  }
+  return out;
+}
+
+function parseTemplateSuggestions(rawText, maxLength, excludeSet, limit = 6) {
+  let text = String(rawText || '').trim();
+  if (!text) return [];
+  // Strip think tags or markdown fences
+  text = text.replace(/<think>[\s\S]*?<\/think>/gi, '').trim();
+  const fence = text.match(/```(?:json)?\s*([\s\S]*?)```/i);
+  if (fence && fence[1]) text = fence[1].trim();
+
+  const tryJson = (candidate) => {
+    try {
+      const parsed = JSON.parse(candidate);
+      if (Array.isArray(parsed)) return parsed;
+      if (parsed && Array.isArray(parsed.suggestions)) return parsed.suggestions;
+    } catch (e) {
+      /* ignore */
+    }
+    return null;
+  };
+
+  let arr = tryJson(text);
+  if (!arr) {
+    const m = text.match(/\{[\s\S]*\}/);
+    if (m) arr = tryJson(m[0]);
+  }
+  if (!arr) {
+    const arrMatch = text.match(/\[[\s\S]*\]/);
+    if (arrMatch) arr = tryJson(arrMatch[0]);
+  }
+  if (arr) {
+    return sanitizeSuggestionList(arr, maxLength, excludeSet, limit);
+  }
+
+  // Fallback: split lines only when not looking like truncated JSON
+  if (/^\s*[\[{]/.test(text)) return [];
+  return sanitizeSuggestionList(text.split(/\r?\n/), maxLength, excludeSet, limit);
+}
+
+const USAGE_COLL = 'template_inspiration_usage';
+
+function vipExpireToMs(v) {
+  if (v == null || v === '') return 0;
+  if (typeof v === 'number') return Number.isFinite(v) && v > 0 ? v : 0;
+  if (v instanceof Date) {
+    const t = v.getTime();
+    return Number.isFinite(t) && t > 0 ? t : 0;
+  }
+  if (typeof v === 'object') {
+    if (typeof v.toDate === 'function') {
+      try {
+        const t = v.toDate().getTime();
+        return Number.isFinite(t) && t > 0 ? t : 0;
+      } catch (e) {
+        /* ignore */
+      }
+    }
+    if (v.$date != null) {
+      const n = Number(v.$date);
+      return Number.isFinite(n) && n > 0 ? n : 0;
+    }
+  }
+  const n = Date.parse(String(v));
+  return Number.isFinite(n) && n > 0 ? n : 0;
+}
+
+async function readInspirationUsage(docId) {
+  try {
+    const snap = await db.collection(USAGE_COLL).doc(docId).get();
+    return snap && snap.data ? snap.data : null;
+  } catch (e) {
+    return null;
+  }
+}
+
+async function writeInspirationUsage(docId, data) {
+  try {
+    await db.collection(USAGE_COLL).doc(docId).set({ data });
+  } catch (e) {
+    try {
+      await db.createCollection(USAGE_COLL);
+    } catch (ce) {
+      /* ignore if already exists */
+    }
+    await db.collection(USAGE_COLL).doc(docId).set({ data });
+  }
+}
+
+async function handleSuggestTemplateText(openid, event) {
+  const packId = String(event.packId || '').trim();
+  const index = Math.floor(Number(event.index));
+  if (!packId || Number.isNaN(index) || index < 0) {
+    return { ok: false, code: 'BAD_PARAM', message: '参数错误' };
+  }
+
+  // 1. 严格校验会员身份（仅会员可用）
+  let user = null;
+  try {
+    const snap = await db.collection('users').doc(openid).get();
+    user = snap && snap.data ? snap.data : null;
+  } catch (e) {
+    user = null;
+  }
+  const isVip = !!(user && vipExpireToMs(user.vipExpireAt) > Date.now());
+  if (!isVip) {
+    return { ok: false, code: 'VIP_ONLY', message: '该功能仅限会员使用' };
+  }
+
+  // 2. 每个表情包（按 用户 + 合集 + 槽位）仅限使用一次
+  const usageId = `${openid}_${packId}_${index}`.replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 120);
+  const existing = await readInspirationUsage(usageId);
+  if (existing) {
+    return {
+      ok: true,
+      data: {
+        suggestions: Array.isArray(existing.suggestions) ? existing.suggestions : [],
+        used: true,
+        alreadyUsed: true,
+      },
+    };
+  }
+
+  const maxLength = Math.max(2, Math.min(40, Math.round(Number(event.maxLength) || 20)));
+  const count = Math.max(3, Math.min(6, Math.round(Number(event.count) || 5)));
+  const currentText = String(event.currentText || '').trim().slice(0, 60);
+  const defaultText = String(event.defaultText || '').trim().slice(0, 60);
+  const label = String(event.label || '').trim().slice(0, 24);
+  const prevPresets = Array.isArray(event.presets)
+    ? event.presets.map((s) => String(s || '').trim()).filter(Boolean).slice(0, 20)
+    : [];
+
+  const excludeSet = new Set([...prevPresets, currentText, defaultText].filter(Boolean));
+  const refText = defaultText || currentText;
+  const targetLen = refText ? Math.min(maxLength, Math.max(3, refText.length + 2)) : Math.min(maxLength, 10);
+
+  const avoidText = Array.from(excludeSet).slice(0, 12).join('、');
+  const prompt = [
+    `你是一个幽默、接地气的微信表情包文案创作者。`,
+    `请随机生成 ${count} 条适合填在表情包里的短文案。`,
+    refText ? `参考原文案的语气与句式：「${refText}」` : '',
+    label && !/^文字\s*\d+$/.test(label) ? `文字位说明：${label}` : '',
+    `要求：`,
+    `1. 每条不超过 ${maxLength} 个字，尽量控制在 ${targetLen} 字左右，适合手机表情包一眼看清。`,
+    `2. 风格多样有趣（如打工人吐槽、可爱撒娇、发疯文学、社恐/摸鱼、好友互怼、暖心祝福），接地气不说教。`,
+    `3. 不要包含敏感词、政治/低俗/广告内容，不要带引号或序号。`,
+    avoidText ? `4. 不要与这些已有文案重复或雷同：${avoidText}。` : '',
+    `只输出 JSON：{"suggestions":["文案1","文案2",...]}`,
+  ]
+    .filter(Boolean)
+    .join('\n');
+
+  const modelCandidates = ['deepseek-v4.1-flash', 'hy4', 'hy3', 'hy4-preview'];
+  let lastErr = null;
+  let aiModel = null;
+  try {
+    aiModel = getCloudAiModel();
+  } catch (e) {
+    lastErr = e;
+  }
+
+  const finishSuccess = async (suggestions, modelName) => {
+    await writeInspirationUsage(usageId, {
+      openid,
+      packId,
+      index,
+      suggestions,
+      model: modelName || '',
+      createdAt: db.serverDate(),
+    });
+    return {
+      ok: true,
+      data: {
+        suggestions,
+        model: modelName || '',
+        used: true,
+        alreadyUsed: false,
+      },
+    };
+  };
+
+  if (aiModel) {
+    for (let i = 0; i < modelCandidates.length; i += 1) {
+      const m = modelCandidates[i];
+      try {
+        // eslint-disable-next-line no-await-in-loop
+        const result = await aiModel.generateText({
+          model: m,
+          messages: [{ role: 'user', content: prompt }],
+        });
+        const raw = String((result && result.text) || '').trim();
+        const suggestions = parseTemplateSuggestions(raw, maxLength, excludeSet, count);
+        if (suggestions.length) {
+          return await finishSuccess(suggestions, m);
+        }
+        lastErr = new Error('暂未找到合适文案，请稍后重试');
+      } catch (e) {
+        lastErr = e;
+        console.warn(`[suggestTemplateText] cloudbase model=${m} fail`, e.message || e);
+      }
+    }
+  }
+
+  // Fallback to configured custom OpenAI-compatible provider if available
+  try {
+    const doc = await getAiDoc(db);
+    const active = getActiveProvider(doc);
+    if (active && !isCloudbaseProvider(active) && active.baseURL && active.apiKey) {
+      const model = active.model || (Array.isArray(active.models) && active.models[0]) || DEFAULT_MODELS[0];
+      const endpoint = `${normalizeBaseURL(active.baseURL)}/chat/completions`;
+      const res = await httpRequest(endpoint, {
+        method: 'POST',
+        timeoutMs: 20000,
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${active.apiKey}`,
+        },
+        body: JSON.stringify({
+          model,
+          messages: [{ role: 'user', content: prompt }],
+          temperature: 0.95,
+        }),
+      });
+      if (res.statusCode >= 200 && res.statusCode < 300) {
+        const parsed = JSON.parse(res.text || '{}');
+        const content =
+          parsed &&
+          parsed.choices &&
+          parsed.choices[0] &&
+          parsed.choices[0].message &&
+          parsed.choices[0].message.content;
+        const suggestions = parseTemplateSuggestions(content, maxLength, excludeSet, count);
+        if (suggestions.length) {
+          return await finishSuccess(suggestions, model);
+        }
+      }
+    }
+  } catch (e) {
+    lastErr = lastErr || e;
+    console.warn('[suggestTemplateText] custom provider fail', e.message || e);
+  }
+
+  return {
+    ok: false,
+    code: 'SUGGEST_FAIL',
+    message: '文案推荐失败，请稍后重试',
+  };
+}
+
 exports.main = async (event) => {
   const { OPENID } = cloud.getWXContext();
   if (!OPENID) {
     return { ok: false, code: 'NO_OPENID', message: '请先登录' };
   }
+
+  const action = (event && event.action) || 'generate';
+
+  // 会员专属：改字表情随机推荐文案（每个表情包仅限一次）
+  if (action === 'suggestTemplateText') {
+    try {
+      return await handleSuggestTemplateText(OPENID, event || {});
+    } catch (e) {
+      console.error(e);
+      return {
+        ok: false,
+        code: e.code || 'SUGGEST_FAIL',
+        message: '文案推荐失败，请稍后重试',
+      };
+    }
+  }
+
   if (!assertAdmin(OPENID)) {
     return { ok: false, code: 'FORBIDDEN', message: '无管理权限' };
   }
-
-  const action = (event && event.action) || 'generate';
 
   try {
     if (action === 'getConfig') {

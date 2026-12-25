@@ -116,6 +116,121 @@ async function handleRefund(openid, event) {
   return result;
 }
 
+async function handleChargeTemplate(openid, event) {
+  const packId = event.packId;
+  const index = Math.floor(Number(event.index));
+  const variant = event.variant === 'anim' ? 'anim' : 'static';
+  if (!packId || Number.isNaN(index) || index < 0) {
+    return { ok: false, code: 'BAD_PARAM', message: '参数错误' };
+  }
+
+  const doc = await db.collection('packs').doc(packId).get();
+  const pack = doc.data;
+  if (!pack || pack.status !== 'published') {
+    return { ok: false, code: 'NOT_FOUND', message: '合集不存在' };
+  }
+
+  const rawTemplates =
+    variant === 'anim'
+      ? Array.isArray(pack.emojiAnimTemplates)
+        ? pack.emojiAnimTemplates
+        : []
+      : Array.isArray(pack.emojiTemplates)
+        ? pack.emojiTemplates
+        : [];
+  const tpl = rawTemplates[index];
+  if (!tpl || !tpl.bgFileID || !Array.isArray(tpl.textSlots) || !tpl.textSlots.length) {
+    return { ok: false, code: 'NO_TEMPLATE', message: '该表情未配置改字模板' };
+  }
+
+  const contentType = normalizeContentType(pack.contentType);
+  const costKey = resolveCostKey(contentType, variant);
+  const kindLabel = costKindLabel(contentType, variant);
+  const costMap = await resolveDownloadCosts(db);
+  const pointsSettings = await getPointsSettings(db);
+  const baseCost = downloadCost(costKey, costMap);
+
+  const { ref, data: user } = await ensureUser(openid);
+  const synced = await syncVipMonthQuota(ref, user, db.serverDate(), db);
+  const entitlement = buildEntitlement(synced);
+  const realAdmin = getAdminList().includes(openid);
+  const previewAsUser = realAdmin && !!event.previewAsUser;
+  const priced = resolvePackDownloadCost({
+    baseCost,
+    costKey,
+    pack,
+    settings: pointsSettings,
+    isVip: !!entitlement.isVip,
+    isAdmin: realAdmin && !previewAsUser,
+  });
+
+  if (!canAfford(synced, priced.cost)) {
+    return denyGrant(synced, priced.cost, `改字${kindLabel}`);
+  }
+
+  const freshSnap = await ref.get();
+  const freshUser = { ...synced, ...(freshSnap.data || {}) };
+  const auth = await consumeDownload(
+    ref,
+    freshUser,
+    costKey,
+    _,
+    db.serverDate(),
+    `改字${kindLabel}`,
+    costMap,
+    priced.cost,
+  );
+  if (!auth.ok) {
+    return auth;
+  }
+
+  const fromVip = Math.max(0, Number(auth.fromVip) || 0);
+  const fromPoints = Math.max(0, Number(auth.fromPoints) || 0);
+  const total = fromVip + fromPoints;
+  if (total > 0) {
+    const packTitle = String(pack.title || pack.name || '').trim().slice(0, 40);
+    const ent = auth.entitlement || {};
+    await recordPointsLog(db, {
+      openid,
+      delta: -total,
+      balance:
+        Math.max(0, Number(ent.points) || 0) +
+        Math.max(0, Number(ent.vipMonthQuota) || 0),
+      reason: 'download',
+      title: packTitle ? `保存改字「${packTitle}」` : '保存改字表情',
+      meta: {
+        packId,
+        packTitle,
+        index,
+        variant,
+        contentType,
+        costKey,
+        baseCost: priced.baseCost,
+        cost: priced.cost,
+        doubled: !!priced.doubled,
+        inIntro: !!priced.inIntro,
+        fromVip,
+        fromPoints,
+        template: true,
+      },
+    });
+  }
+
+  return {
+    ok: true,
+    data: {
+      index,
+      variant,
+      contentType,
+      cost: auth.cost,
+      fromVip,
+      fromPoints,
+      grantType: auth.grantType,
+      entitlement: auth.entitlement,
+    },
+  };
+}
+
 exports.main = async (event) => {
   const { OPENID } = cloud.getWXContext();
 
@@ -129,6 +244,15 @@ exports.main = async (event) => {
     } catch (e) {
       console.error(e);
       return { ok: false, code: 'REFUND_FAIL', message: e.message || '退回积分失败' };
+    }
+  }
+
+  if (event.action === 'chargeTemplate') {
+    try {
+      return await handleChargeTemplate(OPENID, event);
+    } catch (e) {
+      console.error(e);
+      return { ok: false, code: 'CHARGE_FAIL', message: e.message || '扣费失败' };
     }
   }
 

@@ -11,7 +11,8 @@ cloud.init({ env: cloud.DYNAMIC_CURRENT_ENV });
 const db = cloud.database();
 const _ = db.command;
 const FALLBACK_ADMINS = ['oOtg0xqcOEHgBAL7u3M7g9S8ln2c'];
-const PAGE_SIZE = 20;
+const PAGE_SIZE = 100;
+const WRITE_CONCURRENCY = 20;
 
 function getAdminList() {
   const fromEnv = process.env.ADMIN_OPENIDS || '';
@@ -72,48 +73,53 @@ async function grantToExistingUsers({ campaignId, title, points }) {
     const list = (res && res.data) || [];
     if (!list.length) break;
 
-    // eslint-disable-next-line no-await-in-loop
-    await Promise.all(
-      list.map(async (row) => {
-        const id = row._id || row.openid;
-        if (!id) {
-          failed += 1;
-          return;
-        }
-        const giftId = `${campaignId}_${id}`;
-        const userRef = db.collection('users').doc(id);
-        try {
-          const tx = await db.runTransaction(async (transaction) => {
-            const snap = await transaction.collection('users').doc(id).get();
-            const data = (snap && snap.data) || null;
-            if (!data) return { skip: true, missing: true };
-            const credited =
-              data.campaignCredits && data.campaignCredits[campaignId];
-            if (credited) return { skip: true };
-            await transaction.collection('users').doc(id).update({
-              data: {
-                points: _.inc(points),
-                pendingPointGifts: _.push({
-                  id: giftId,
-                  ...giftBase,
-                }),
-                [`campaignCredits.${campaignId}`]: true,
-                updatedAt: db.serverDate(),
-              },
-            });
-            return { skip: false };
-          });
-          if (tx && tx.skip) {
-            if (!tx.missing) skipped += 1;
-            else failed += 1;
-          } else {
+    for (let i = 0; i < list.length; i += WRITE_CONCURRENCY) {
+      const chunk = list.slice(i, i + WRITE_CONCURRENCY);
+      // eslint-disable-next-line no-await-in-loop
+      await Promise.all(
+        chunk.map(async (row) => {
+          const id = row._id || row.openid;
+          if (!id) {
+            failed += 1;
+            return;
+          }
+          if (row.campaignCredits && row.campaignCredits[campaignId]) {
+            skipped += 1;
+            return;
+          }
+          const giftId = `${campaignId}_${id}`;
+          try {
+            // 原子条件更新替代逐用户事务，大幅降低往返延迟且严格幂等
+            const upd = await db
+              .collection('users')
+              .where({
+                _id: id,
+                [`campaignCredits.${campaignId}`]: _.neq(true),
+              })
+              .update({
+                data: {
+                  points: _.inc(points),
+                  pendingPointGifts: _.push({
+                    id: giftId,
+                    ...giftBase,
+                  }),
+                  [`campaignCredits.${campaignId}`]: true,
+                  updatedAt: db.serverDate(),
+                },
+              });
+            const updatedCount = Number(upd && upd.stats && upd.stats.updated) || 0;
+            if (!updatedCount) {
+              skipped += 1;
+              return;
+            }
             granted += 1;
             try {
-              const after = (await userRef.get()).data || {};
+              const prevPts = Math.max(0, Number(row.points) || 0);
+              const prevVip = Math.max(0, Number(row.vipMonthQuota) || 0);
               await recordPointsLog(db, {
                 openid: id,
                 delta: points,
-                balance: Math.max(0, Number(after.points) || 0),
+                balance: prevPts + points + prevVip,
                 reason: 'campaign',
                 title: String(giftBase.title || '活动发放').slice(0, 40),
                 meta: { campaignId },
@@ -121,13 +127,23 @@ async function grantToExistingUsers({ campaignId, title, points }) {
             } catch (logErr) {
               /* ignore */
             }
+          } catch (e) {
+            failed += 1;
+            console.warn('[grant] user fail', id, e.message || e);
           }
-        } catch (e) {
-          failed += 1;
-          console.warn('[grant] user fail', id, e.message || e);
-        }
-      }),
-    );
+        }),
+      );
+    }
+
+    // 实时回写进度，便于超时中断后排查
+    try {
+      // eslint-disable-next-line no-await-in-loop
+      await db.collection('point_campaigns').doc(campaignId).update({
+        data: { granted, failed, skipped },
+      });
+    } catch (e) {
+      /* ignore */
+    }
 
     lastId = String(list[list.length - 1]._id || '');
     if (!lastId || list.length < PAGE_SIZE) break;

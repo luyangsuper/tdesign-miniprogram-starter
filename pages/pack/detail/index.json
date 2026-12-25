@@ -15,6 +15,7 @@
     "heart-burst": "/components/heart-burst/index",
     "confetti-burst": "/components/confetti-burst/index",
     "points-reward": "/components/points-reward/index",
-    "save-progress-hud": "/components/save-progress-hud/index"
+    "save-progress-hud": "/components/save-progress-hud/index",
+    "text-template-sheet": "/components/text-template-sheet/index"
   }
 }

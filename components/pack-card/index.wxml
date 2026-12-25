@@ -33,6 +33,9 @@
       />
       <text wx:if="{{!typeBadgeCompact}}" class="pack-card__type-badge-text">{{typeBadge.text}}</text>
     </view>
+    <view wx:if="{{hasTextTemplate}}" class="pack-card__edit-badge" aria-hidden="true">
+      可改字
+    </view>
     <view wx:if="{{selectMode}}" class="pack-card__check" aria-hidden="true">
       <kubai-icon
         name="{{selected ? 'check-circle-filled' : 'circle'}}"

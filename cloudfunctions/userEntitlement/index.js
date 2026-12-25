@@ -1,6 +1,6 @@
 const cloud = require('wx-server-sdk');
 const { dayjs, TZ, toMs } = require('./time');
-const { MONTHLY_QUOTA, buildEntitlement, syncVipMonthQuota } = require('./membership');
+const { MONTHLY_QUOTA, periodKey, buildEntitlement, syncVipMonthQuota } = require('./membership');
 const { getPointsSettings } = require('./pointsSettings');
 const { applyUserPoints, recordPointsLog } = require('./pointsLog');
 
@@ -146,15 +146,47 @@ async function applyGrant(ref, user, type, value, logCtx = {}) {
   const now = Date.now();
   if (type === 'vip_days') {
     const days = Math.max(1, Number(value) || 1);
-    const base = Math.max(now, toMs(user.vipExpireAt));
+    const syncedUser = await syncVipMonthQuota(ref, user, db.serverDate(), db);
+    const prevExpire = toMs(syncedUser.vipExpireAt);
+    const stacked = prevExpire > now;
+    const base = Math.max(now, prevExpire);
     const next = dayjs(base).add(days, 'day').toDate();
+    const period = periodKey(now);
+    const samePeriod = String(syncedUser.vipQuotaPeriod || '') === period;
+    const curQuota = stacked && samePeriod ? Math.max(0, Number(syncedUser.vipMonthQuota) || 0) : 0;
+    const addQuota =
+      days >= 28
+        ? Math.max(1, Math.round(days / 30)) * MONTHLY_QUOTA
+        : stacked
+          ? 0
+          : MONTHLY_QUOTA;
+    const nextQuota = curQuota + addQuota;
     await ref.update({
       data: {
         vipExpireAt: next,
+        vipMonthQuota: nextQuota,
+        vipQuotaPeriod: period,
         updatedAt: db.serverDate(),
       },
     });
-    return { grantType: 'vip_days', days, vipExpireAt: next.getTime() };
+    if (addQuota > 0) {
+      const openid = String(logCtx.openid || (user && (user._id || user.openid)) || '');
+      await recordPointsLog(db, {
+        openid,
+        delta: addQuota,
+        balance: Math.max(0, Number(syncedUser.points) || 0) + nextQuota,
+        reason: 'vip_month',
+        title: stacked ? '兑换续费包月额度（立即到账）' : '兑换开通包月本月额度',
+        meta: { days, fromVip: addQuota, fromPoints: 0, stacked, period, ...(logCtx.meta || {}) },
+      });
+    }
+    return {
+      grantType: 'vip_days',
+      days,
+      stacked,
+      addedVipQuota: addQuota,
+      vipExpireAt: next.getTime(),
+    };
   }
   if (type === 'points') {
     const add = Math.max(1, Number(value) || 1);
@@ -388,17 +420,22 @@ exports.main = async (event = {}) => {
       if (!giftId) {
         return { ok: false, code: 'BAD_PARAM', message: '缺少礼物 ID' };
       }
-      const { ref } = await ensureUser(OPENID);
-      try {
-        await ref.update({
-          data: {
-            pendingPointGifts: _.pull({ id: giftId }),
-            updatedAt: db.serverDate(),
-          },
-        });
-      } catch (e) {
-        /* 没有该字段时忽略 */
-      }
+      await ensureUser(OPENID);
+      await db.runTransaction(async (tx) => {
+        const ref = tx.collection('users').doc(OPENID);
+        const snap = await ref.get();
+        const cur = snap && snap.data ? snap.data : {};
+        const prev = Array.isArray(cur.pendingPointGifts) ? cur.pendingPointGifts : [];
+        const next = prev.filter((g) => g && String(g.id || '') !== giftId);
+        if (next.length !== prev.length) {
+          await ref.update({
+            data: {
+              pendingPointGifts: next,
+              updatedAt: db.serverDate(),
+            },
+          });
+        }
+      });
       return { ok: true };
     }
 
@@ -413,22 +450,23 @@ exports.main = async (event = {}) => {
       if (!ids.length) {
         return { ok: false, code: 'BAD_PARAM', message: '缺少礼物 ID' };
       }
-      const { ref } = await ensureUser(OPENID);
-      // 逐条 _.pull，避免整数组覆盖导致并发发放的新礼被抹掉
-      // eslint-disable-next-line no-restricted-syntax
-      for (const giftId of ids) {
-        try {
-          // eslint-disable-next-line no-await-in-loop
+      const idSet = new Set(ids);
+      await ensureUser(OPENID);
+      await db.runTransaction(async (tx) => {
+        const ref = tx.collection('users').doc(OPENID);
+        const snap = await ref.get();
+        const cur = snap && snap.data ? snap.data : {};
+        const prev = Array.isArray(cur.pendingPointGifts) ? cur.pendingPointGifts : [];
+        const next = prev.filter((g) => g && !idSet.has(String(g.id || '')));
+        if (next.length !== prev.length) {
           await ref.update({
             data: {
-              pendingPointGifts: _.pull({ id: giftId }),
+              pendingPointGifts: next,
               updatedAt: db.serverDate(),
             },
           });
-        } catch (e) {
-          /* 无该字段或已不存在：忽略 */
         }
-      }
+      });
       return { ok: true };
     }
 
@@ -735,7 +773,9 @@ exports.main = async (event = {}) => {
         ok: true,
         message:
           row.type === 'vip_days'
-            ? `已开通包月 ${grant.days} 天（每月 ${MONTHLY_QUOTA} 积分）`
+            ? grant.stacked && grant.addedVipQuota > 0
+              ? `已续费包月 ${grant.days} 天，+${grant.addedVipQuota} 积分已立即到账`
+              : `已开通包月 ${grant.days} 天（本月 ${MONTHLY_QUOTA} 积分已到账）`
             : `已到账 ${grant.add} 积分`,
         grant,
         entitlement: buildEntitlement(synced),

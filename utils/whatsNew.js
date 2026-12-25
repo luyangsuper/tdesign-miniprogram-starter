@@ -9,13 +9,24 @@ const STORAGE_KEY = 'whats_new_seen_version';
  * 与 package.json version 对齐；发版必改。
  * 未在 RELEASES 里登记的版本不会出红点。
  */
-export const APP_VERSION = '3.11.0';
+export const APP_VERSION = '3.12.0';
 
 /**
  * @typedef {{ version: string, title?: string, items: string[] }} WhatsNewRelease
  * @type {WhatsNewRelease[]}
  */
 export const RELEASES = [
+  {
+    version: '3.12.0',
+    title: '更新说明',
+    items: [
+      '全新上线「改字表情」：支持静态与动态 GIF 表情自定义文字，首页与详情页新增「可改字」标识，一点即改',
+      '改字弹窗支持左右滑动切换表情、预设文案一键选用，预览含防盗水印、保存为无水印高清图 / 动图',
+      '会员专享「随机文案」推荐（每张表情限一次），轻松配出有趣文案',
+      '改字保存接入通用进度弹窗，实时展示合成与保存进度；同步优化包月续费额度立即到账',
+      '修复活动奖励弹窗重复弹出等细节问题，使用更流畅',
+    ],
+  },
   {
     version: '3.11.0',
     title: '更新说明',

@@ -106,13 +106,23 @@ export function summarizePendingPointGifts(list) {
  * @param {Array<{ id?: string, title?: string, points?: number }>} pending
  * @returns {boolean} 是否有新增待弹
  */
-/** 本会话已确认的活动礼，避免 ack 未落库时轮询又弹回来 */
+const ACKED_GIFTS_STORAGE_KEY = 'acked_activity_gift_ids';
+const MAX_ACKED_GIFTS = 200;
+
+/** 持久化已确认的活动礼，避免 ack 失败或冷启动时重复弹出 */
 function getAckedGiftIdSet() {
   try {
     const app = getApp();
-    if (!app.globalData) return new Set();
-    if (!app.globalData.ackedActivityGiftIds) {
-      app.globalData.ackedActivityGiftIds = [];
+    if (!app || !app.globalData) return new Set();
+    if (!Array.isArray(app.globalData.ackedActivityGiftIds)) {
+      let stored = [];
+      try {
+        const raw = wx.getStorageSync(ACKED_GIFTS_STORAGE_KEY);
+        if (Array.isArray(raw)) stored = raw.map((x) => String(x || '')).filter(Boolean);
+      } catch (e) {
+        /* ignore */
+      }
+      app.globalData.ackedActivityGiftIds = stored.slice(-MAX_ACKED_GIFTS);
     }
     return new Set(app.globalData.ackedActivityGiftIds);
   } catch (e) {
@@ -124,15 +134,17 @@ export function markActivityGiftsAcked(ids) {
   try {
     const app = getApp();
     if (!app || !app.globalData) return;
-    const prev = Array.isArray(app.globalData.ackedActivityGiftIds)
-      ? app.globalData.ackedActivityGiftIds
-      : [];
-    const set = new Set(prev);
+    const set = getAckedGiftIdSet();
     (ids || []).forEach((id) => {
       if (id) set.add(String(id));
     });
-    // 控制长度，避免无限涨
-    app.globalData.ackedActivityGiftIds = Array.from(set).slice(-200);
+    const next = Array.from(set).slice(-MAX_ACKED_GIFTS);
+    app.globalData.ackedActivityGiftIds = next;
+    try {
+      wx.setStorageSync(ACKED_GIFTS_STORAGE_KEY, next);
+    } catch (e) {
+      /* ignore */
+    }
   } catch (e) {
     /* ignore */
   }
