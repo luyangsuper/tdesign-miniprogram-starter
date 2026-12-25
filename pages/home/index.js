@@ -1,5 +1,11 @@
 import { callFunction, getTempFileURLs } from '~/utils/cloud';
 import {
+  buildAlphaMaskCanvas,
+  buildTextureField,
+  loadOffscreenImage,
+  renderTemplateToDataUrl,
+} from '~/utils/textTemplateRender';
+import {
   prefetchPackDetail,
   warmSubpackages,
 } from '~/utils/navPrefetch';
@@ -370,6 +376,12 @@ Page({
     /** 首页搜索命中的素材库条目 */
     libSearchHits: [],
     libSearchLoading: false,
+    /** 首页搜索实时合成的静态改字表情（限 6 条，可换一批） */
+    tplSearchHits: [],
+    tplSearchLoading: false,
+    tplSearchPage: 1,
+    tplSearchHasMore: false,
+    tplSearchTotal: 0,
     confirmVisible: false,
     confirmTitle: '',
     confirmContent: '',
@@ -1822,27 +1834,212 @@ Page({
     if (this._libSearchTimer) clearTimeout(this._libSearchTimer);
     this._libSearchTimer = setTimeout(() => {
       const kw = String(this.data.keyword || '').trim();
-      // 输入中只搜素材库（轻量）；合集仍点搜索/回车再查，避免打爆 listPacks
       this.loadLibSearch(kw);
-    }, 360);
+      this.renderEditableSearch(kw);
+      if (kw !== (this._lastListSearchKw || '')) {
+        this._lastListSearchKw = kw;
+        this.loadList(true);
+      }
+    }, 380);
   },
 
   onSearchSubmit(e) {
     const keyword = (e.detail && e.detail.value) || this.data.keyword || '';
     const kw = String(keyword || '').trim();
+    this._lastListSearchKw = kw;
     this.setData({ keyword: kw, searchFocus: false });
     this.clearPackSelection();
     if (this._libSearchTimer) clearTimeout(this._libSearchTimer);
     this.loadList(true);
     this.loadLibSearch(kw);
+    this.renderEditableSearch(kw);
   },
 
   onSearchClear() {
     if (this._libSearchTimer) clearTimeout(this._libSearchTimer);
     this._libSearchSeq = (this._libSearchSeq || 0) + 1;
-    this.setData({ keyword: '', libSearchHits: [], libSearchLoading: false });
+    this._tplRenderSeq = (this._tplRenderSeq || 0) + 1;
+    this._lastListSearchKw = '';
+    this.setData({
+      keyword: '',
+      libSearchHits: [],
+      libSearchLoading: false,
+      tplSearchHits: [],
+      tplSearchLoading: false,
+    });
     this.clearPackSelection();
     this.loadList(true);
+  },
+
+  _downloadTplAsset(url) {
+    return new Promise((resolve) => {
+      if (!url) return resolve('');
+      wx.downloadFile({
+        url,
+        success: (res) => {
+          resolve(res && res.statusCode === 200 ? res.tempFilePath : '');
+        },
+        fail: () => resolve(''),
+      });
+    });
+  },
+
+  async ensureEditablePool(page = 1, forceFetch = false) {
+    const targetPage = Math.max(1, Number(page) || 1);
+    if (!forceFetch && this._tplPool && this._tplPoolPage === targetPage) {
+      return this._tplPool;
+    }
+    const res = await callFunction('listPacks', {
+      mode: 'editableTemplates',
+      page: targetPage,
+      pageSize: 6,
+    });
+    const data = (res && res.data) || {};
+    const list = Array.isArray(data.list) ? data.list : [];
+    this._tplPool = list;
+    this._tplPoolPage = Number(data.page) || targetPage;
+    this.setData({
+      tplSearchPage: this._tplPoolPage,
+      tplSearchHasMore: !!data.hasMore,
+      tplSearchTotal: Number(data.total) || list.length,
+    });
+    return list;
+  },
+
+  async renderEditableSearch(keyword, opts = {}) {
+    const kw = String(keyword || '').trim();
+    if (!kw) {
+      this._tplRenderSeq = (this._tplRenderSeq || 0) + 1;
+      this.setData({ tplSearchHits: [], tplSearchLoading: false });
+      return;
+    }
+    const seq = (this._tplRenderSeq = (this._tplRenderSeq || 0) + 1);
+    if (!this._tplImgCache) this._tplImgCache = Object.create(null);
+
+    const nextPage = opts.page || this._tplPoolPage || 1;
+    const needFetch = !!opts.forceFetch || !this._tplPool || this._tplPoolPage !== nextPage;
+    if (needFetch) {
+      this.setData({ tplSearchLoading: true });
+    }
+
+    let pool = [];
+    try {
+      pool = await this.ensureEditablePool(nextPage, !!opts.forceFetch);
+    } catch (e) {
+      if (seq !== this._tplRenderSeq) return;
+      this.setData({ tplSearchLoading: false, tplSearchHits: [] });
+      return;
+    }
+    if (seq !== this._tplRenderSeq) return;
+    if (!pool.length) {
+      this.setData({ tplSearchLoading: false, tplSearchHits: [] });
+      return;
+    }
+
+    // 先展示占位/动态封面兜底，避免等所有 canvas 合成完才出卡片
+    const baseHits = pool.map((it) => ({
+      key: `${it.packId}:${it.slotIndex}`,
+      packId: it.packId,
+      slotIndex: it.slotIndex,
+      title: it.title || '改字表情',
+      variant: it.variant === 'anim' ? 'anim' : 'static',
+      previewUrl: it.variant === 'anim' ? it.coverUrl || '' : '',
+    }));
+    this.setData({ tplSearchHits: baseHits, tplSearchLoading: false });
+
+    // 逐张顺序离屏合成（220px 缩略图 + 水印 + 让出事件循环），保证输入不卡顿
+    for (let i = 0; i < pool.length; i += 1) {
+      if (seq !== this._tplRenderSeq) return;
+      const item = pool[i];
+      if (!item || item.variant !== 'static' || !item.template || !item.bgUrl) continue;
+      const cacheKey = `${item.packId}:${item.slotIndex}`;
+      try {
+        let entry = this._tplImgCache[cacheKey];
+        if (!entry) {
+          const tpl = item.template;
+          const [bgLocal, fgLocal, maskLocal] = await Promise.all([
+            this._downloadTplAsset(item.bgUrl),
+            item.fgUrl ? this._downloadTplAsset(item.fgUrl) : Promise.resolve(''),
+            item.maskUrl ? this._downloadTplAsset(item.maskUrl) : Promise.resolve(''),
+          ]);
+          if (seq !== this._tplRenderSeq) return;
+          if (!bgLocal) continue;
+          const refW = (tpl.canvas && tpl.canvas.width) || 512;
+          const refH = (tpl.canvas && tpl.canvas.height) || 512;
+          const loader = wx.createOffscreenCanvas({ type: '2d', width: refW, height: refH });
+          const bgImg = await loadOffscreenImage(loader, bgLocal);
+          const fgImg = fgLocal ? await loadOffscreenImage(loader, fgLocal).catch(() => null) : null;
+          const maskImg = maskLocal ? await loadOffscreenImage(loader, maskLocal).catch(() => null) : null;
+          if (seq !== this._tplRenderSeq) return;
+          entry = {
+            bgImg,
+            fgImg,
+            alphaMask: maskImg && tpl.useMaskClip ? buildAlphaMaskCanvas(maskImg, refW, refH) : null,
+            textureField: (tpl.textSlots || []).some((s) => s.style && s.style.textureBlend > 0.005)
+              ? buildTextureField(bgImg, refW, refH)
+              : null,
+          };
+          this._tplImgCache[cacheKey] = entry;
+        }
+
+        const tpl = item.template;
+        const refW = (tpl.canvas && tpl.canvas.width) || 512;
+        const refH = (tpl.canvas && tpl.canvas.height) || 512;
+        const maxEdge = Math.min(220, Math.max(refW, refH));
+        const ratio = maxEdge / Math.max(1, Math.max(refW, refH));
+        const w = Math.max(64, Math.round(refW * ratio));
+        const h = Math.max(64, Math.round(refH * ratio));
+        const values = {};
+        (tpl.textSlots || []).forEach((s, si) => {
+          const maxLen = Math.max(1, Number(s.maxLength) || 20);
+          values[s.id] = si === 0 ? kw.slice(0, maxLen) : String(s.defaultText || '');
+        });
+        const dataUrl = renderTemplateToDataUrl({
+          template: tpl,
+          bgImage: entry.bgImg,
+          fgImage: entry.fgImg,
+          alphaMaskCanvas: entry.alphaMask,
+          textureField: entry.textureField,
+          values,
+          watermark: true,
+          watermarkText: '趣图铺子 · 预览',
+          width: w,
+          height: h,
+        });
+        if (seq !== this._tplRenderSeq) return;
+        this.setData({ [`tplSearchHits[${i}].previewUrl`]: dataUrl });
+        // 让出一帧，防止连续离屏渲染阻塞主线程
+        await new Promise((r) => setTimeout(r, 0));
+      } catch (err) {
+        /* 单张失败不影响其余卡片 */
+      }
+    }
+  },
+
+  onRefreshEditableSearch() {
+    const kw = String(this.data.keyword || '').trim();
+    if (!kw || this.data.tplSearchLoading) return;
+    const nextPage = this.data.tplSearchHasMore ? (this.data.tplSearchPage || 1) + 1 : 1;
+    this.renderEditableSearch(kw, { page: nextPage, forceFetch: true });
+  },
+
+  onTplSearchTap(e) {
+    const ds = (e.currentTarget && e.currentTarget.dataset) || {};
+    const packId = String(ds.packid || '').trim();
+    if (!packId) return;
+    const slotIndex = Math.max(0, Math.floor(Number(ds.index) || 0));
+    const kw = String(this.data.keyword || '').trim();
+    const q = [
+      `id=${encodeURIComponent(packId)}`,
+      `editIndex=${slotIndex}`,
+      kw ? `editText=${encodeURIComponent(kw)}` : '',
+    ]
+      .filter(Boolean)
+      .join('&');
+    wx.navigateTo({
+      url: `/pages/pack/detail/index?${q}`,
+      fail: () => wx.showToast({ title: '打不开该表情', icon: 'none' }),
+    });
   },
 
   async loadLibSearch(keyword) {

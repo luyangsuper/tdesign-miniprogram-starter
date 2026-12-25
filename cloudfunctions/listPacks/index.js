@@ -62,9 +62,9 @@ function buildKeywordCond(keyword) {
   if (!keyword) return null;
   const escaped = keyword.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   const re = db.RegExp({ regexp: escaped, options: 'i' });
+  // 不再匹配 description：AI 简介常含「早安/晚安/想你/生日」等泛词，会导致没命中表情的合集也被搜出来
   return _.or([
     { title: re },
-    { description: re },
     { categoryName: re },
     { emojiMeaningsText: re },
     { emojiMeanings: re },
@@ -823,6 +823,114 @@ async function flushDuePacksQuiet() {
   }
 }
 
+async function fetchEditableTemplateItems({ page = 1, pageSize = 6, forceRefresh = false } = {}) {
+  const safeSize = Math.min(8, Math.max(1, Number(pageSize) || 6));
+  const safePage = Math.max(1, Number(page) || 1);
+  const skip = (safePage - 1) * safeSize;
+  const where = {
+    status: 'published',
+    hasTextTemplate: true,
+    contentType: _.neq('video'),
+  };
+  const countRes = await db.collection('packs').where(where).count();
+  const total = countRes.total || 0;
+  if (!total) return { list: [], total: 0, page: safePage, pageSize: safeSize, hasMore: false };
+
+  const effectiveSkip = skip >= total ? 0 : skip;
+  const res = await db
+    .collection('packs')
+    .where(where)
+    .orderBy('downloadCount', 'desc')
+    .orderBy('createdAt', 'desc')
+    .skip(effectiveSkip)
+    .limit(safeSize)
+    .field({
+      title: true,
+      coverFileID: true,
+      emojiTemplates: true,
+      editableSlotIndices: true,
+      editableAnimSlotIndices: true,
+      downloadCount: true,
+      createdAt: true,
+    })
+    .get();
+  const packs = res.data || [];
+
+  const isValidTpl = (t) =>
+    !!(t && t.bgFileID && Array.isArray(t.textSlots) && t.textSlots.length);
+
+  const picked = [];
+  const fileIds = [];
+  packs.forEach((p) => {
+    const tpls = Array.isArray(p.emojiTemplates) ? p.emojiTemplates : [];
+    let slotIndex = -1;
+    let tpl = null;
+    for (let i = 0; i < tpls.length; i += 1) {
+      if (isValidTpl(tpls[i])) {
+        slotIndex = i;
+        tpl = tpls[i];
+        break;
+      }
+    }
+    if (tpl) {
+      fileIds.push(tpl.bgFileID);
+      if (tpl.fgFileID) fileIds.push(tpl.fgFileID);
+      if (tpl.maskFileID) fileIds.push(tpl.maskFileID);
+      picked.push({
+        packId: p._id,
+        title: p.title || '',
+        slotIndex,
+        variant: 'static',
+        template: tpl,
+        bgFileID: tpl.bgFileID,
+        fgFileID: tpl.fgFileID || '',
+        maskFileID: tpl.maskFileID || '',
+        coverFileID: p.coverFileID || '',
+      });
+    } else if (p.coverFileID) {
+      fileIds.push(p.coverFileID);
+      picked.push({
+        packId: p._id,
+        title: p.title || '',
+        slotIndex:
+          Array.isArray(p.editableAnimSlotIndices) && p.editableAnimSlotIndices.length
+            ? Math.floor(Number(p.editableAnimSlotIndices[0]) || 0)
+            : 0,
+        variant: 'anim',
+        template: null,
+        bgFileID: '',
+        fgFileID: '',
+        maskFileID: '',
+        coverFileID: p.coverFileID,
+      });
+    }
+  });
+
+  const urlMap = fileIds.length
+    ? await resolveTempUrls(cloud, fileIds, { forceRefresh })
+    : {};
+
+  const list = picked.map((it) => ({
+    packId: it.packId,
+    title: it.title,
+    slotIndex: it.slotIndex,
+    variant: it.variant,
+    template: it.template,
+    bgUrl: (it.bgFileID && urlMap[it.bgFileID]) || '',
+    fgUrl: (it.fgFileID && urlMap[it.fgFileID]) || '',
+    maskUrl: (it.maskFileID && urlMap[it.maskFileID]) || '',
+    coverUrl: (it.coverFileID && urlMap[it.coverFileID]) || '',
+  }));
+
+  return {
+    list,
+    total,
+    page: effectiveSkip === 0 && skip >= total ? 1 : safePage,
+    pageSize: safeSize,
+    hasMore: effectiveSkip + packs.length < total,
+  };
+}
+
 exports.main = async (event = {}) => {
   const page = Math.max(1, Number(event.page) || 1);
   const pageSize = Math.min(20, Math.max(1, Number(event.pageSize) || 10));
@@ -839,6 +947,19 @@ exports.main = async (event = {}) => {
   const excludePackId = String(event.excludePackId || event.packId || '').trim();
   // 有搜索词时不做插花，保证结果相关且稳定
   const modeRaw = String(event.mode || event.sort || '').trim();
+  if (modeRaw === 'editableTemplates') {
+    try {
+      const data = await fetchEditableTemplateItems({
+        page,
+        pageSize: Math.min(8, Math.max(1, Number(event.pageSize) || 6)),
+        forceRefresh,
+      });
+      return { ok: true, data };
+    } catch (e) {
+      console.error('[listPacks] editableTemplates', e);
+      return { ok: false, code: 'EDITABLE_LIST_FAIL', message: e.message || '加载失败' };
+    }
+  }
   const mode = modeRaw === 'recommend'
     ? 'recommend'
     : keyword
@@ -924,6 +1045,15 @@ exports.main = async (event = {}) => {
       freshDays,
       keyword,
     });
+    // 有搜索词时，优先把真正命中表情含义的合集排在前面
+    if (keyword) {
+      list.sort((a, b) => {
+        const ha = Array.isArray(a.matchedMeanings) && a.matchedMeanings.length > 0 ? 1 : 0;
+        const hb = Array.isArray(b.matchedMeanings) && b.matchedMeanings.length > 0 ? 1 : 0;
+        if (ha !== hb) return hb - ha;
+        return 0;
+      });
+    }
 
     return {
       ok: true,

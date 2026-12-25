@@ -516,6 +516,7 @@
     variant="{{downloadVariant}}"
     editableIndices="{{downloadVariant === 'anim' ? editableAnimIndices : editableIndices}}"
     initialIndex="{{editSheetIndex}}"
+    initialText="{{editSheetInitialText}}"
     unitCost="{{downloadVariant === 'anim' ? costAnim : costStatic}}"
     bind:saved="onEditSheetSaved"
     bind:entitlementchange="refreshEntitlementUi"

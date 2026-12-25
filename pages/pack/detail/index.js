@@ -301,6 +301,7 @@ Page({
     editableAnimIndices: [],
     editSheetVisible: false,
     editSheetIndex: 0,
+    editSheetInitialText: '',
     heroSlides: [],
     heroCurrent: 0,
     heroVideoPlaying: false,
@@ -376,6 +377,20 @@ Page({
 
   onLoad(options) {
     const packId = options.id || '';
+    if (options.editIndex !== undefined && options.editIndex !== '') {
+      const idx = Math.floor(Number(options.editIndex));
+      this._pendingEditIndex = Number.isNaN(idx) ? -1 : idx;
+      try {
+        this._pendingEditText = options.editText
+          ? decodeURIComponent(String(options.editText))
+          : '';
+      } catch (e) {
+        this._pendingEditText = String(options.editText || '');
+      }
+    } else {
+      this._pendingEditIndex = -1;
+      this._pendingEditText = '';
+    }
     const recommendLayout = calcRecommendLayout();
     this.setData({
       packId,
@@ -990,6 +1005,17 @@ Page({
       });
       this.applyAdminView();
       wx.setNavigationBarTitle({ title: pack.title || '合集详情' });
+      if (this._pendingEditIndex >= 0 && editableIndices.includes(this._pendingEditIndex)) {
+        const openIdx = this._pendingEditIndex;
+        const openText = this._pendingEditText || '';
+        this._pendingEditIndex = -1;
+        this._pendingEditText = '';
+        this.setData({
+          editSheetVisible: true,
+          editSheetIndex: openIdx,
+          editSheetInitialText: openText,
+        });
+      }
       // 只拉当前变体原图；首屏一批，滚动再补（不用 preview 顶原图）
       this.prefetchSlotUrls(packId, { limit: SLOT_URL_FIRST });
       // 推荐延后，避免和原图换签抢带宽
@@ -1308,7 +1334,7 @@ Page({
   },
 
   onCloseEditSheet() {
-    this.setData({ editSheetVisible: false });
+    this.setData({ editSheetVisible: false, editSheetInitialText: '' });
   },
 
   onEditSheetSaved() {

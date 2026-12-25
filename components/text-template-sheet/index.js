@@ -65,6 +65,11 @@ Component({
       type: Number,
       value: 0,
     },
+    /** 外部带入的预填文字（如首页搜索词） */
+    initialText: {
+      type: String,
+      value: '',
+    },
     /** 当前合集单张静态保存所需积分（由详情页按合集定价传入，最终以服务端扣费为准） */
     unitCost: {
       type: Number,
@@ -241,6 +246,12 @@ Component({
       const ent = getCachedEntitlement();
       const cached = !forceReload && this._cache[key];
       if (cached) {
+        const presetText = String(this.data.initialText || '').trim();
+        if (presetText && Array.isArray(cached.template.textSlots) && cached.template.textSlots.length) {
+          const first = cached.template.textSlots[0];
+          const maxLen = Math.max(1, Number(first.maxLength) || 20);
+          cached.values[first.id] = presetText.slice(0, maxLen);
+        }
         this.setData({
           loading: false,
           error: '',
@@ -308,8 +319,13 @@ Component({
         }
 
         const values = {};
-        (tpl.textSlots || []).forEach((s) => {
-          values[s.id] = String(s.defaultText || '');
+        const presetText = String(this.data.initialText || '').trim();
+        (tpl.textSlots || []).forEach((s, i) => {
+          const maxLen = Math.max(1, Number(s.maxLength) || 20);
+          values[s.id] =
+            i === 0 && presetText
+              ? presetText.slice(0, maxLen)
+              : String(s.defaultText || '');
         });
 
         const entry = {

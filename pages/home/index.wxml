@@ -333,6 +333,55 @@
               </view>
             </view>
 
+            <!-- 搜索命中时实时合成「改字表情」（静态优先，限 6 张 + 换一批） -->
+            <view
+              wx:if="{{!selectMode && keyword && (tplSearchHits.length || tplSearchLoading)}}"
+              class="home__lib-hits home__tpl-hits"
+              style="margin-bottom: {{rowGap}}px;"
+            >
+              <view class="home__lib-hits-head">
+                <text class="home__tpl-badge">改字表情</text>
+                <text class="home__lib-hits-meta">{{tplSearchLoading ? '加载中…' : '任意词实时套用 · 点图精修保存'}}</text>
+                <text
+                  wx:if="{{!tplSearchLoading && (tplSearchHasMore || tplSearchPage > 1)}}"
+                  class="home__lib-hits-more"
+                  catchtap="onRefreshEditableSearch"
+                >换一批</text>
+              </view>
+              <scroll-view
+                wx:if="{{tplSearchHits.length}}"
+                class="home__lib-hits-scroll"
+                scroll-x
+                enhanced
+                show-scrollbar="{{false}}"
+                enable-flex
+              >
+                <view class="home__lib-hits-row">
+                  <view
+                    wx:for="{{tplSearchHits}}"
+                    wx:key="key"
+                    class="home__tpl-hit"
+                    data-packid="{{item.packId}}"
+                    data-index="{{item.slotIndex}}"
+                    catchtap="onTplSearchTap"
+                  >
+                    <view class="home__tpl-hit-box">
+                      <image
+                        wx:if="{{item.previewUrl}}"
+                        class="home__tpl-hit-img"
+                        src="{{item.previewUrl}}"
+                        mode="aspectFit"
+                        show-menu-by-longpress="{{false}}"
+                      />
+                      <view wx:else class="home__tpl-hit-skeleton" />
+                      <text wx:if="{{item.variant === 'anim'}}" class="home__tpl-hit-tag">动</text>
+                    </view>
+                    <text class="home__tpl-hit-title">{{item.title}}</text>
+                  </view>
+                </view>
+              </scroll-view>
+            </view>
+
             <!-- 搜索命中素材库（与合集列表并行，轻量横滑，统一卡片样式） -->
             <view
               wx:if="{{!selectMode && keyword && (libSearchHits.length || libSearchLoading)}}"
