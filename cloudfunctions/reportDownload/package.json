@@ -4,6 +4,10 @@
   "description": "保存成功后才累计下载次数",
   "main": "index.js",
   "dependencies": {
+    "sax": "1.6.1",
     "wx-server-sdk": "~2.6.3"
+  },
+  "overrides": {
+    "sax": "1.6.1"
   }
 }

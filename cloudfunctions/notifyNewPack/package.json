@@ -5,6 +5,10 @@
   "main": "index.js",
   "dependencies": {
     "dayjs": "1.11.13",
+    "sax": "1.6.1",
     "wx-server-sdk": "~2.6.3"
+  },
+  "overrides": {
+    "sax": "1.6.1"
   }
 }
