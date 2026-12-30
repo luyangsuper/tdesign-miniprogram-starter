@@ -37,6 +37,12 @@ import {
 } from '~/utils/nativeAd';
 import { getCustomNavMetrics } from '~/utils/systemInfo';
 import { applyThemeToPage, getThemeStyle } from '~/utils/theme';
+import {
+  addToFavorites,
+  shareAppMessage,
+  shareTimeline,
+  showShareMenu,
+} from '~/utils/share';
 import { resolveIsAdmin } from '~/utils/auth';
 import {
   PACK_MOODS,
@@ -263,6 +269,7 @@ Page({
   },
 
   onLoad(query) {
+    showShareMenu();
     const nav = getCustomNavMetrics();
     const sourceId = String((query && query.sourceId) || LIB_SOURCE_ANIMATEMOJIS).trim();
     this._pendingItemId = String((query && query.itemId) || '').trim();
@@ -1221,11 +1228,17 @@ Page({
 
     this.setData({ saving: true });
     try {
+      const sourceId = String(this.data.sourceId || '').trim();
+      const entrancePath = sourceId
+        ? `/pages/library/source/index?sourceId=${encodeURIComponent(sourceId)}&itemId=${encodeURIComponent(activeItem._id || '')}`
+        : '';
       await shareLibraryItemToFriend({
         itemId: activeItem._id,
         format: downloadFormat || 'gif',
         color: selectedColor || '',
         item: activeItem,
+        entrancePath,
+        needShowEntrance: true,
         onEntitlement: (ent) => setCachedEntitlement(ent),
       });
       this.closePreview();
@@ -1239,6 +1252,60 @@ Page({
       wx.showToast({ title: msg, icon: 'none' });
       this.setData({ saving: false });
     }
+  },
+
+  onShareAppMessage() {
+    const sourceId = String(this.data.sourceId || '').trim();
+    const active = this.data.activeItem;
+    const itemId = active && active._id ? String(active._id).trim() : '';
+    const sourceTitle = this.data.sourceTitle || '精选素材';
+    const title =
+      active && active.name
+        ? `${active.name} · ${sourceTitle}`
+        : `${sourceTitle} · 趣图铺子`;
+    const query = [
+      sourceId ? `sourceId=${encodeURIComponent(sourceId)}` : '',
+      itemId ? `itemId=${encodeURIComponent(itemId)}` : '',
+    ]
+      .filter(Boolean)
+      .join('&');
+    return shareAppMessage({
+      title,
+      path: query
+        ? `/pages/library/source/index?${query}`
+        : '/pages/library/source/index',
+      imageUrl: this.data.previewDisplayUrl || '',
+    });
+  },
+
+  onShareTimeline() {
+    const sourceId = String(this.data.sourceId || '').trim();
+    const sourceTitle = this.data.sourceTitle || '精选素材';
+    return shareTimeline({
+      title: `${sourceTitle} · 趣图铺子`,
+      query: sourceId ? `sourceId=${encodeURIComponent(sourceId)}` : '',
+    });
+  },
+
+  onAddToFavorites() {
+    const sourceId = String(this.data.sourceId || '').trim();
+    const active = this.data.activeItem;
+    const itemId = active && active._id ? String(active._id).trim() : '';
+    const sourceTitle = this.data.sourceTitle || '精选素材';
+    const query = [
+      sourceId ? `sourceId=${encodeURIComponent(sourceId)}` : '',
+      itemId ? `itemId=${encodeURIComponent(itemId)}` : '',
+    ]
+      .filter(Boolean)
+      .join('&');
+    return addToFavorites({
+      title:
+        active && active.name
+          ? `${active.name} · ${sourceTitle}`
+          : `${sourceTitle} · 趣图铺子`,
+      query,
+      imageUrl: this.data.previewDisplayUrl || '',
+    });
   },
 
   onBack() {

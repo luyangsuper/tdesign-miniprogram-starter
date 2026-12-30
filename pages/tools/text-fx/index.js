@@ -5,6 +5,12 @@ import { getTextFxAnimCost, getTextFxStaticCost } from '~/utils/textFxCosts';
 import { getCustomNavMetrics } from '~/utils/systemInfo';
 import { applyThemeToPage, getThemeStyle, isDarkMode } from '~/utils/theme';
 import {
+  addToFavorites,
+  shareAppMessage,
+  shareTimeline,
+  showShareMenu,
+} from '~/utils/share';
+import {
   DEFAULT_TEXT_FX_CONFIG,
   TEXT_FX_BG_EFFECTS,
   TEXT_FX_EFFECTS,
@@ -65,6 +71,7 @@ Page({
   },
 
   onLoad(options = {}) {
+    showShareMenu();
     applyThemeToPage(this);
     const patch = {};
     if (options.text) {
@@ -637,5 +644,45 @@ Page({
       wx.hideLoading();
       wx.showToast({ title: (err && err.message) || '动图导出失败', icon: 'none' });
     }
+  },
+
+  onShareAppMessage() {
+    const cfg = this.data.config || {};
+    const text = String(cfg.text || '').trim();
+    const effect = String(cfg.effectId || '').trim();
+    const query = [
+      text && text.length <= 24 ? `text=${encodeURIComponent(text)}` : '',
+      effect ? `effect=${encodeURIComponent(effect)}` : '',
+    ]
+      .filter(Boolean)
+      .join('&');
+    return shareAppMessage({
+      title: '文字表情 · 输入文字生成动态表情 GIF',
+      path: query
+        ? `/pages/tools/text-fx/index?${query}`
+        : '/pages/tools/text-fx/index',
+    });
+  },
+
+  onShareTimeline() {
+    return shareTimeline({
+      title: '文字表情 · 输入文字生成动态表情 GIF',
+    });
+  },
+
+  onAddToFavorites() {
+    const cfg = this.data.config || {};
+    const text = String(cfg.text || '').trim();
+    const effect = String(cfg.effectId || '').trim();
+    const query = [
+      text && text.length <= 24 ? `text=${encodeURIComponent(text)}` : '',
+      effect ? `effect=${encodeURIComponent(effect)}` : '',
+    ]
+      .filter(Boolean)
+      .join('&');
+    return addToFavorites({
+      title: '文字表情 · 趣图铺子',
+      query,
+    });
   },
 });

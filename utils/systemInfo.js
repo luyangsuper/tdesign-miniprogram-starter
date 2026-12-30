@@ -32,6 +32,9 @@ export function getCustomNavMetrics() {
   const menuTop = Number(menu.top) || 0;
   const menuHeight = Number(menu.height) || 32;
   const menuBottom = Number(menu.bottom) || menuTop + menuHeight;
+  const menuLeft = Number(menu.left) || 0;
+  const menuRight = Number(menu.right) || 0;
+  const menuWidth = Number(menu.width) || (menuRight > menuLeft ? menuRight - menuLeft : 87);
   const reportedStatus = Number(win.statusBarHeight) || 0;
   let gap = menuTop - reportedStatus;
   if (!menuTop || gap < 0 || gap > 16) {
@@ -53,6 +56,9 @@ export function getCustomNavMetrics() {
     menuTop: Math.round(menuTop),
     menuHeight: Math.round(menuHeight),
     menuBottom: Math.round(menuBottom),
+    menuLeft: Math.round(menuLeft),
+    menuRight: Math.round(menuRight),
+    menuWidth: Math.round(menuWidth),
     gap: Math.round(gap),
     navBarStyle,
     windowWidth: Number(win.windowWidth) || 375,

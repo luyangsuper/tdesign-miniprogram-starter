@@ -43,7 +43,11 @@ import { getFestivalConfettiColors } from '~/utils/festival';
 import { getWindowInfoSafe } from '~/utils/systemInfo';
 import { resolveWaterfallColumns } from '~/utils/previewRowCount';
 import { getFavoriteCached, queueFavorite, rememberFavorite } from '~/utils/favoriteQueue';
-import { shareAppMessage, shareTimeline } from '~/utils/share';
+import {
+  addToFavorites,
+  shareAppMessage,
+  shareTimeline,
+} from '~/utils/share';
 import {
   buildSaveAdPrompt,
   defaultSaveAdRewardPoints,
@@ -557,6 +561,17 @@ Page({
     const { pack, packId } = this.data;
     const title = (pack && pack.title) || '趣图铺子合集';
     return shareTimeline({
+      title,
+      query: `id=${packId || ''}`,
+      imageUrl: pack && pack.coverUrl,
+    });
+  },
+
+  /** 收藏合集页面 */
+  onAddToFavorites() {
+    const { pack, packId } = this.data;
+    const title = (pack && pack.title) || '趣图铺子合集';
+    return addToFavorites({
       title,
       query: `id=${packId || ''}`,
       imageUrl: pack && pack.coverUrl,

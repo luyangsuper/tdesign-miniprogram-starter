@@ -111,7 +111,11 @@ import {
   setFestivalUserOn,
 } from '~/utils/festival';
 import { getCustomNavMetrics, getWindowInfoSafe } from '~/utils/systemInfo';
-import { shareAppMessage, shareTimeline } from '~/utils/share';
+import {
+  addToFavorites,
+  shareAppMessage,
+  shareTimeline,
+} from '~/utils/share';
 import {
   buildPreviewRowPreview,
   getDisplaySettingsNote,
@@ -321,6 +325,9 @@ Page({
     adRewardClaiming: false,
     nativeAdUnitId: getNativeMyPageAdUnitId(),
     showNativeAd: false,
+    showAddMyMiniTip: false,
+    addMiniTipStyle: '',
+    addMiniArrowStyle: '',
     guideVisible: false,
     /** 保存到相册前的共用步骤 */
     guidePrepSteps: [
@@ -404,6 +411,7 @@ Page({
       ensureFestivalModeForRole(!!resolveIsAdmin());
       this.maybeOpenCheckinPopup();
       this.maybeOpenPricingFromAvatar();
+      this.checkAddedToMyMiniProgram();
     }, 32);
     // 非首屏云同步延后到切页动画（~280ms）结束后再发，避免抢占切页与首帧渲染
     this._myCloudDeferTimer = setTimeout(() => {
@@ -457,6 +465,54 @@ Page({
 
   onShareTimeline() {
     return shareTimeline();
+  },
+
+  onAddToFavorites() {
+    return addToFavorites();
+  },
+
+  checkAddedToMyMiniProgram() {
+    let dismissed = false;
+    try {
+      dismissed = !!wx.getStorageSync('my_mini_program_tip_dismissed');
+    } catch (e) {
+      dismissed = false;
+    }
+    if (dismissed) {
+      if (this.data.showAddMyMiniTip) this.setData({ showAddMyMiniTip: false });
+      return;
+    }
+    if (
+      typeof wx.checkIsAddedToMyMiniProgram !== 'function' ||
+      (typeof wx.canIUse === 'function' && !wx.canIUse('checkIsAddedToMyMiniProgram'))
+    ) {
+      return;
+    }
+    wx.checkIsAddedToMyMiniProgram({
+      success: (res) => {
+        const added = !!(res && res.added);
+        this.setData({ showAddMyMiniTip: !added });
+      },
+      fail: () => {
+        /* ignore */
+      },
+    });
+  },
+
+  onTapAddMyMiniTip() {
+    wx.showToast({
+      title: '点上方「···」→ 添加到我的小程序',
+      icon: 'none',
+    });
+  },
+
+  onDismissAddMyMiniTip() {
+    try {
+      wx.setStorageSync('my_mini_program_tip_dismissed', 1);
+    } catch (e) {
+      /* ignore */
+    }
+    this.setData({ showAddMyMiniTip: false });
   },
 
   /** 仅手动点「补发权益」时触发，进页不再自动扫单 */
@@ -542,10 +598,23 @@ Page({
   updateNavHeight() {
     try {
       const m = getCustomNavMetrics();
+      const winW = Number(m.windowWidth) || 375;
+      const menuRight = Number(m.menuRight) || winW - 7;
+      const menuWidth = Number(m.menuWidth) || 87;
+      const menuLeft = Number(m.menuLeft) || menuRight - menuWidth;
+      const menuBottom = Number(m.menuBottom) || Number(m.navHeight) || 64;
+      const capsuleRightGap = Math.max(0, winW - menuRight);
+      const bubbleRight = Math.max(8, Math.round(capsuleRightGap));
+      const bubbleTop = Math.round(menuBottom + 8);
+      /* 胶囊左半区为「···」菜单按钮，中心位于 menuLeft + 0.25 * menuWidth */
+      const dotsCenterFromRight = winW - (menuLeft + menuWidth * 0.25);
+      const arrowRight = Math.max(16, Math.round(dotsCenterFromRight - bubbleRight - 7));
       this.setData(
         {
           navHeight: m.navHeight,
           navBarStyle: m.navBarStyle,
+          addMiniTipStyle: `top:${bubbleTop}px;right:${bubbleRight}px`,
+          addMiniArrowStyle: `right:${arrowRight}px`,
         },
         () => this.refreshFestivalDecor(),
       );

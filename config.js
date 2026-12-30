@@ -16,6 +16,10 @@
  */
 export default {
   cloudEnv: 'cloud1-d4g0731mc55f853ef',
+  /** 自建后端总开关（备案通过并配置好小程序合法域名后再改为 true） */
+  useSelfHostedApi: false,
+  apiBaseUrl: 'https://api.supersun.top',
+  cdnBaseUrl: 'https://cdn.supersun.top',
   /** 约 30s，全站激励广告（拼图「强提示」也用此位） */
   rewardedAdUnitId: 'adunit-b77d32dfa7a29761',
   /** 拼图轻提示专用激励广告（提示信息更少） */

@@ -42,6 +42,12 @@ import {
   getNativeWorkshopAdUnitId,
   shouldShowNativeAds,
 } from '~/utils/nativeAd';
+import {
+  addToFavorites,
+  shareAppMessage,
+  shareTimeline,
+  showShareMenu,
+} from '~/utils/share';
 
 const LIVE_BASE_CELL = 36;
 const LIVE_ZOOM_MAX = 5;
@@ -300,6 +306,7 @@ Page({
   },
 
   onLoad() {
+    showShareMenu();
     this.updateNavHeight();
     this.syncThemeUi();
     this.syncVipUi();
@@ -1480,5 +1487,24 @@ Page({
     } finally {
       this.setData({ busy: false, exporting: '' });
     }
+  },
+
+  onShareAppMessage() {
+    return shareAppMessage({
+      title: '拼豆图纸 · 图片一键转色号图纸',
+      path: '/pages/tools/bead/index',
+    });
+  },
+
+  onShareTimeline() {
+    return shareTimeline({
+      title: '拼豆图纸 · 图片一键转色号图纸',
+    });
+  },
+
+  onAddToFavorites() {
+    return addToFavorites({
+      title: '拼豆图纸 · 趣图铺子',
+    });
   },
 });

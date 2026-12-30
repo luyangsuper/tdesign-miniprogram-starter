@@ -104,7 +104,11 @@ import {
   reorderFiltersByPref,
   resolveHomePrefCategoryId,
 } from '~/utils/homePref';
-import { shareAppMessage, shareTimeline } from '~/utils/share';
+import {
+  addToFavorites,
+  shareAppMessage,
+  shareTimeline,
+} from '~/utils/share';
 import {
   getActiveFestival,
   getFestivalAssets,
@@ -573,6 +577,10 @@ Page({
 
   onShareTimeline() {
     return shareTimeline();
+  },
+
+  onAddToFavorites() {
+    return addToFavorites();
   },
 
   /** 拉取云端待弹活动积分 / 抽奖（覆盖「正在用」的用户，不必冷启动） */

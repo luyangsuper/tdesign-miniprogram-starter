@@ -16,6 +16,73 @@ import {
   getNativeWorkshopAdUnitId,
   shouldShowNativeAds,
 } from '~/utils/nativeAd';
+import {
+  addToFavorites,
+  shareAppMessage,
+  shareTimeline,
+  showShareMenu,
+} from '~/utils/share';
+
+const IMAGE_TOOL_SHARE_META = {
+  'pages/tools/image/index': {
+    title: '图片工具箱 · 压缩、裁剪、水印、转 GIF',
+  },
+  'pages/tools/image/convert/index': {
+    title: '转换图片 · PNG / JPG 互转',
+  },
+  'pages/tools/image/stitch/index': {
+    title: '拼接图片 · 横拼竖拼一键搞定',
+  },
+  'pages/tools/image/watermark/index': {
+    title: '图片加水印 · 文字图片水印平铺',
+  },
+  'pages/tools/image/resize/index': {
+    title: '调整图片尺寸 · 像素百分比缩放',
+  },
+  'pages/tools/image/crop/index': {
+    title: '裁剪图片 · 常用比例一键切',
+  },
+  'pages/tools/image/compress/index': {
+    title: '压缩图片 · 缩小体积不糊图',
+  },
+  'pages/tools/image/compress-exif/index': {
+    title: '压缩并保留 EXIF · 保留拍摄参数',
+  },
+  'pages/tools/image/to-size/index': {
+    title: '压缩到指定大小 · 目标 KB/MB',
+  },
+  'pages/tools/image/exif/index': {
+    title: '读取 EXIF · 查看拍摄参数与元数据',
+  },
+  'pages/tools/image/split/index': {
+    title: '分割图片 · 九宫格与任意网格切图',
+  },
+  'pages/tools/image/rotate/index': {
+    title: '旋转翻转图片 · 自由角度与镜像',
+  },
+  'pages/tools/image/round/index': {
+    title: '圆角图片 · 导出透明 PNG',
+  },
+  'pages/tools/image/to-gif/index': {
+    title: '图片转 GIF · 静图一键导出动图',
+  },
+};
+
+function resolveCurrentRoute(page) {
+  if (page && typeof page.route === 'string' && page.route) {
+    return page.route.replace(/^\/+/, '');
+  }
+  try {
+    const pages = getCurrentPages() || [];
+    const cur = pages[pages.length - 1];
+    if (cur && typeof cur.route === 'string' && cur.route) {
+      return cur.route.replace(/^\/+/, '');
+    }
+  } catch (e) {
+    /* ignore */
+  }
+  return 'pages/tools/image/index';
+}
 
 export function createShellMethods() {
   return {
@@ -198,11 +265,37 @@ export function createShellMethods() {
     },
 
     initShell() {
+      showShareMenu();
       this.updateNavHeight();
       this.syncThemeUi();
       this.refreshFestivalDecor();
       this.refreshNativeAd();
       this.bindShellEvents();
+    },
+
+    onShareAppMessage() {
+      const route = resolveCurrentRoute(this);
+      const meta = IMAGE_TOOL_SHARE_META[route] || IMAGE_TOOL_SHARE_META['pages/tools/image/index'];
+      return shareAppMessage({
+        title: `${meta.title} · 趣图铺子`,
+        path: `/${route}`,
+      });
+    },
+
+    onShareTimeline() {
+      const route = resolveCurrentRoute(this);
+      const meta = IMAGE_TOOL_SHARE_META[route] || IMAGE_TOOL_SHARE_META['pages/tools/image/index'];
+      return shareTimeline({
+        title: `${meta.title} · 趣图铺子`,
+      });
+    },
+
+    onAddToFavorites() {
+      const route = resolveCurrentRoute(this);
+      const meta = IMAGE_TOOL_SHARE_META[route] || IMAGE_TOOL_SHARE_META['pages/tools/image/index'];
+      return addToFavorites({
+        title: `${meta.title} · 趣图铺子`,
+      });
     },
   };
 }

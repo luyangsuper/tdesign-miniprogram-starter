@@ -13,6 +13,12 @@ import {
   getNativeWorkshopAdUnitId,
   shouldShowNativeAds,
 } from '~/utils/nativeAd';
+import {
+  addToFavorites,
+  shareAppMessage,
+  shareTimeline,
+  showShareMenu,
+} from '~/utils/share';
 import ANSWERS from './answers';
 import {
   destroyAnswerbookAudio,
@@ -143,6 +149,7 @@ Page({
   },
 
   onLoad() {
+    showShareMenu();
     this.updateNavHeight();
     this.syncThemeUi();
     this.refreshNativeAd();
@@ -444,5 +451,24 @@ Page({
     if (this.data.phase === 'revealed') {
       this.closeBookOnly();
     }
+  },
+
+  onShareAppMessage() {
+    return shareAppMessage({
+      title: '答案之书 · 默念问题翻开看看',
+      path: '/pages/tools/answerbook/index',
+    });
+  },
+
+  onShareTimeline() {
+    return shareTimeline({
+      title: '答案之书 · 默念问题翻开看看',
+    });
+  },
+
+  onAddToFavorites() {
+    return addToFavorites({
+      title: '答案之书 · 趣图铺子',
+    });
   },
 });

@@ -40,3 +40,12 @@ export function shareTimeline({ title, query, imageUrl } = {}) {
     imageUrl: resolveShareImage(imageUrl),
   };
 }
+
+/** 右上角「收藏」自定义卡片 */
+export function addToFavorites({ title, query, imageUrl } = {}) {
+  return {
+    title: title || DEFAULT_SHARE_TITLE,
+    query: query || '',
+    imageUrl: resolveShareImage(imageUrl),
+  };
+}

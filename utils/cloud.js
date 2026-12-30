@@ -1,5 +1,10 @@
 import config from '~/config';
 import { resolveTempFileURLs } from '~/utils/tempUrlCache';
+import { isSelfHostedApiEnabled } from '~/utils/api';
+import {
+  dispatchCloudFunctionViaApi,
+  resolveTempUrlsViaCdn,
+} from '~/utils/cloudApiBridge';
 
 function friendlyCloudError(err, name) {
   const msg = (err && (err.errMsg || err.message)) || '';
@@ -41,35 +46,47 @@ function friendlyCloudError(err, name) {
   return e;
 }
 
-/** 调用云函数，统一解包 result；opts 可传 timeout（毫秒）等 */
+/** 调用云函数，统一解包 result；开启 config.useSelfHostedApi 后自动路由到自建 Fastify 5 API */
 export function callFunction(name, data = {}, opts = {}) {
-  const payload = { name, data };
-  const timeout = Number(opts && opts.timeout);
-  if (timeout > 0) {
-    payload.config = { ...(opts.config || {}), timeout };
-  } else if (opts && opts.config) {
-    payload.config = opts.config;
+  const invokeCloud = () => {
+    const payload = { name, data };
+    const timeout = Number(opts && opts.timeout);
+    if (timeout > 0) {
+      payload.config = { ...(opts.config || {}), timeout };
+    } else if (opts && opts.config) {
+      payload.config = opts.config;
+    }
+    return wx.cloud
+      .callFunction(payload)
+      .then((res) => {
+        const result = res.result || {};
+        if (result.ok === false) {
+          const err = new Error(result.message || '请求失败');
+          err.code = result.code;
+          throw err;
+        }
+        return result;
+      })
+      .catch((err) => {
+        throw friendlyCloudError(err, name);
+      });
+  };
+
+  if (isSelfHostedApiEnabled()) {
+    const fallback = wx.cloud && typeof wx.cloud.callFunction === 'function' ? invokeCloud : null;
+    return dispatchCloudFunctionViaApi(name, data, fallback);
   }
-  return wx.cloud
-    .callFunction(payload)
-    .then((res) => {
-      const result = res.result || {};
-      if (result.ok === false) {
-        const err = new Error(result.message || '请求失败');
-        err.code = result.code;
-        throw err;
-      }
-      return result;
-    })
-    .catch((err) => {
-      throw friendlyCloudError(err, name);
-    });
+  return invokeCloud();
 }
 
-/** 把云存储 fileID 转成临时 https 链接（批量，带客户端 TTL 缓存） */
+/** 把云存储 fileID 转成临时 https 链接（自建模式下零延迟直接拼接 CDN 域名） */
 export function getTempFileURLs(fileList = []) {
   const list = (fileList || []).map((id) => String(id || '').trim());
   if (!list.some(Boolean)) return Promise.resolve([]);
+
+  if (isSelfHostedApiEnabled()) {
+    return Promise.resolve(resolveTempUrlsViaCdn(list));
+  }
 
   return resolveTempFileURLs(list, (missIds) =>
     wx.cloud.getTempFileURL({ fileList: missIds }).then((res) => {
@@ -90,6 +107,7 @@ export function uploadFile(cloudPath, filePath) {
 }
 
 export function ensureCloudReady() {
+  if (isSelfHostedApiEnabled()) return;
   if (!wx.cloud) {
     throw new Error('请使用支持云开发的基础库');
   }

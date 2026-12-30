@@ -264,14 +264,18 @@ export async function prepareLibraryItemTempFile(opts = {}) {
 
 /**
  * 发给好友：优先图片分享菜单（GIF 体验更好），否则退回文件分享
+ * @param {string} filePath
+ * @param {string} [fileName]
+ * @param {{ needShowEntrance?: boolean, entrancePath?: string }} [options]
  */
-export function shareTempFileToFriend(filePath, fileName) {
+export function shareTempFileToFriend(filePath, fileName, options = {}) {
   return new Promise((resolve, reject) => {
     const fail = (err) =>
       reject(new Error((err && (err.errMsg || err.message)) || '发送失败'));
     if (typeof wx.showShareImageMenu === 'function') {
-      wx.showShareImageMenu({
+      const menuOpts = {
         path: filePath,
+        needShowEntrance: options.needShowEntrance !== false,
         success: resolve,
         fail: (err) => {
           const msg = String((err && err.errMsg) || '');
@@ -291,7 +295,11 @@ export function shareTempFileToFriend(filePath, fileName) {
             fail,
           });
         },
-      });
+      };
+      if (options.entrancePath) {
+        menuOpts.entrancePath = options.entrancePath;
+      }
+      wx.showShareImageMenu(menuOpts);
       return;
     }
     if (typeof wx.shareFileMessage !== 'function') {
@@ -314,7 +322,10 @@ export async function shareLibraryItemToFriend(opts = {}) {
   const itemId = String(opts.itemId || '').trim();
   const prepared = await prepareLibraryItemTempFile(opts);
   try {
-    await shareTempFileToFriend(prepared.filePath, prepared.fileName);
+    await shareTempFileToFriend(prepared.filePath, prepared.fileName, {
+      needShowEntrance: opts.needShowEntrance,
+      entrancePath: opts.entrancePath,
+    });
     return prepared;
   } catch (err) {
     // 取消选人或发送失败都退款（未真正发出）

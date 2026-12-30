@@ -11,7 +11,11 @@ import {
   requestLotterySubscribe,
 } from '~/utils/subscribe';
 import { applyThemeToPage, getThemeStyle } from '~/utils/theme';
-import { shareAppMessage, shareTimeline } from '~/utils/share';
+import {
+  addToFavorites,
+  shareAppMessage,
+  shareTimeline,
+} from '~/utils/share';
 import { promptSaveAdForPoints } from '~/utils/adReward';
 import { spendablePoints, getCachedEntitlement } from '~/utils/entitlement';
 
@@ -302,6 +306,17 @@ Page({
       ? `趣图铺子抽奖 · ${this.data.title}`
       : '趣图铺子抽奖';
     return shareTimeline({
+      title,
+      query: `id=${id}`,
+    });
+  },
+
+  onAddToFavorites() {
+    const id = this.data.id || this._id || '';
+    const title = this.data.title
+      ? `趣图铺子抽奖 · ${this.data.title}`
+      : '趣图铺子抽奖';
+    return addToFavorites({
       title,
       query: `id=${id}`,
     });

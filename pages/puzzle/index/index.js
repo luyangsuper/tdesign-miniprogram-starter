@@ -44,7 +44,11 @@ import {
 } from '~/utils/nativeAd';
 import { getWindowInfoSafe } from '~/utils/systemInfo';
 import { applyThemeToPage, getThemeStyle } from '~/utils/theme';
-import { shareAppMessage, shareTimeline } from '~/utils/share';
+import {
+  addToFavorites,
+  shareAppMessage,
+  shareTimeline,
+} from '~/utils/share';
 
 const HINT_DIR_ROTATE = {
   up: 'transform:rotate(-90deg);',
@@ -1958,4 +1962,9 @@ Page({
 
   onShareAppMessage: shareAppMessage,
   onShareTimeline: shareTimeline,
+  onAddToFavorites() {
+    return addToFavorites({
+      title: '趣味拼图 · 拼图闯关赢积分',
+    });
+  },
 });

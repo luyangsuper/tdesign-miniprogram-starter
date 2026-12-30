@@ -7,6 +7,12 @@ import {
 } from '~/utils/nativeAd';
 import { getCustomNavMetrics } from '~/utils/systemInfo';
 import { applyThemeToPage, getThemeStyle } from '~/utils/theme';
+import {
+  addToFavorites,
+  shareAppMessage,
+  shareTimeline,
+  showShareMenu,
+} from '~/utils/share';
 
 Page({
   data: {
@@ -43,6 +49,7 @@ Page({
   },
 
   onLoad() {
+    showShareMenu();
     try {
       const nav = getCustomNavMetrics();
       this.setData({
@@ -189,5 +196,24 @@ Page({
     const pages = getCurrentPages() || [];
     if (pages.length > 1) return;
     wx.switchTab({ url: '/pages/home/index' });
+  },
+
+  onShareAppMessage() {
+    return shareAppMessage({
+      title: '精选素材库 · 动图、表情包与创意素材',
+      path: '/pages/library/index',
+    });
+  },
+
+  onShareTimeline() {
+    return shareTimeline({
+      title: '精选素材库 · 动图、表情包与创意素材',
+    });
+  },
+
+  onAddToFavorites() {
+    return addToFavorites({
+      title: '精选素材库 · 趣图铺子',
+    });
   },
 });

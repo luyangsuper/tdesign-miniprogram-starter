@@ -15,6 +15,18 @@
 >
   <view slot="title" class="my__nav-title">我的</view>
 </t-navbar>
+<view
+  wx:if="{{showAddMyMiniTip}}"
+  class="my__add-mini-pop"
+  style="{{addMiniTipStyle}}"
+  catchtap="onTapAddMyMiniTip"
+>
+  <view class="my__add-mini-pop-arrow" style="{{addMiniArrowStyle}}" />
+  <text class="my__add-mini-pop-text">点这里「···」添加到我的小程序</text>
+  <view class="my__add-mini-pop-close" catchtap="onDismissAddMyMiniTip">
+    <kubai-icon name="close" size="26rpx" color="rgba(255,255,255,0.75)" />
+  </view>
+</view>
 <view class="my">
   <view class="my__profile">
     <view class="my__avatar-wrap" bind:tap="openPixabotSheet">

@@ -12,7 +12,11 @@ import {
   requestLotterySubscribe,
 } from '~/utils/subscribe';
 import { applyThemeToPage, getThemeStyle } from '~/utils/theme';
-import { shareAppMessage, shareTimeline } from '~/utils/share';
+import {
+  addToFavorites,
+  shareAppMessage,
+  shareTimeline,
+} from '~/utils/share';
 import { destroyLotteryAudio } from '../utils/lotteryAudio';
 
 function statusMeta(item) {
@@ -181,5 +185,9 @@ Page({
 
   onShareTimeline() {
     return shareTimeline({ title: '趣图铺子抽奖' });
+  },
+
+  onAddToFavorites() {
+    return addToFavorites({ title: '趣图铺子抽奖' });
   },
 });

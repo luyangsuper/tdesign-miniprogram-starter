@@ -14,6 +14,12 @@ import {
   getNativeWorkshopAdUnitId,
   shouldShowNativeAds,
 } from '~/utils/nativeAd';
+import {
+  addToFavorites,
+  shareAppMessage,
+  shareTimeline,
+  showShareMenu,
+} from '~/utils/share';
 import { warmSubpackages } from '~/utils/navPrefetch';
 
 const BASE_TOOLS = [
@@ -164,6 +170,7 @@ Page({
   },
 
   onLoad() {
+    showShareMenu();
     warmSubpackages(['tools', 'puzzle']);
     this.updateNavHeight();
     this.syncThemeUi();
@@ -303,5 +310,24 @@ Page({
     if (url.indexOf('/pages/tools/') === 0) warmSubpackages(['tools']);
     if (url.indexOf('/pages/puzzle/') === 0) warmSubpackages(['puzzle']);
     wx.navigateTo({ url });
+  },
+
+  onShareAppMessage() {
+    return shareAppMessage({
+      title: '趣味工坊 · 文字表情、拼豆图纸、图片工具箱',
+      path: '/pages/workshop/index',
+    });
+  },
+
+  onShareTimeline() {
+    return shareTimeline({
+      title: '趣味工坊 · 文字表情、拼豆图纸、图片工具箱',
+    });
+  },
+
+  onAddToFavorites() {
+    return addToFavorites({
+      title: '趣味工坊 · 趣图铺子',
+    });
   },
 });
